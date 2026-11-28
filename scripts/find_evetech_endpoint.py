@@ -20,6 +20,22 @@ def fetch(url, limit=2_000_000):
         return ""
 
 
+import urllib.request as _u
+
+
+def post_json(url, payload):
+    try:
+        req = _u.Request(url, data=json.dumps(payload).encode(), method="POST",
+                         headers={"Content-Type": "application/json", **UA})
+        with _u.urlopen(req, timeout=25) as r:
+            return r.read(500_000).decode("utf-8", "replace")
+    except _u.HTTPError as e:
+        body = e.read(2000).decode("utf-8", "replace")
+        return f"HTTP {e.code} | body: {body[:500]}"
+    except Exception as e:
+        return f"ERROR {e}"
+
+
 def main():
     body = fetch(BASE + "/best-gaming-laptop-deals/l/1468")
     chunks = re.findall(r'(https://asset\.evetech\.co\.za/_next/static/chunks/[^"]+\.js)', body)
@@ -111,18 +127,6 @@ def main():
     api_tries.append({"url": "POST srh/multi-search", "result": ms[:1500]})
 
     # 1. LIVE test of the batch price endpoint with real object IDs
-    import urllib.request as u
-    def post_json(url, payload):
-        try:
-            req = u.Request(url, data=json.dumps(payload).encode(), method="POST",
-                            headers={"Content-Type": "application/json", **UA})
-            with u.urlopen(req, timeout=25) as r:
-                return r.read(500_000).decode("utf-8", "replace")
-        except u.HTTPError as e:
-            body = e.read(2000).decode("utf-8", "replace")
-            return f"HTTP {e.code} | body: {body[:500]}"
-        except Exception as e:
-            return f"ERROR {e}"
 
     price_test = post_json("https://www.evetech.co.za/api/web/products/prices",
                            {"objectIds": ["27118", "27394", "27470"]})
