@@ -15,6 +15,8 @@ jobs:
         run: python3 scripts/probe_stores.py
       - name: Evetech adapter discovery
         run: python3 scripts/discover_evetech.py || true
+      - name: Evetech category harvest (registry source data)
+        run: python3 scripts/harvest_evetech.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -22,3 +24,4 @@ jobs:
           path: |
             store-probe-report.md
             evetech-discovery.json
+            evetech-harvest.json
