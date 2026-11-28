@@ -56,8 +56,12 @@ STORES = {
         "json": None,
     },
     "computer_mania": {
-        "pages": ["https://www.computermania.co.za/", "https://www.computermania.co.za/product-category/tvs/"],
-        "json": ["https://www.computermania.co.za/wp-json/wc/store/v1/products?per_page=5"],
+        "pages": ["https://www.computermania.co.za/",
+                  "https://www.computermania.co.za/shop/",
+                  "https://www.computermania.co.za/?s=playstation+5&post_type=product",
+                  "https://www.computermania.co.za/?s=samsung+tv&post_type=product"],
+        "json": ["https://www.computermania.co.za/wp-json/wc/store/v1/products?per_page=5",
+                 "https://www.computermania.co.za/wp-sitemap.xml"],
     },
 }
 
@@ -96,7 +100,20 @@ def classify(store, spec):
         looks_json = r["body"].lstrip().startswith("{") or r["body"].lstrip().startswith("[")
         products = r["body"].count('"title"') if r["body"] else 0
         json_results.append({"url": url, "status": r["status"], "looks_json": looks_json, "product_titles": products})
-    return {"store": store, "pages": results, "json": json_results}
+    if store == "computer_mania":
+        home = next((r["body"] for r in results if r["body"]), "")
+        cats = sorted(set(re.findall(r'href="(https://www\.computermania\.co\.za/product-category/[a-z0-9\-]+/)"', home)))[:8]
+        for cat in cats[:2]:
+            r = fetch(cat)
+            results.append({"url": cat, "status": r["status"], "error": r["error"],
+                            "bytes": len(r["body"]), "price_hits": len(PRICE_RE.findall(r["body"])) if r["body"] else 0,
+                            "blocked": any(m.lower() in r["body"].lower() for m in BLOCK_MARKERS) if r["body"] else False,
+                            "js_app": any(m in r["body"] for m in JS_APP_MARKERS) if r["body"] else False})
+        json_results.append({"url": "discovered_categories", "status": 200, "looks_json": True, "product_titles": len(cats)})
+        entry_extra = {"categories": cats}
+    else:
+        entry_extra = {}
+    return {"store": store, "pages": results, "json": json_results, **entry_extra}
 
 
 def verdict(entry):
@@ -104,6 +121,9 @@ def verdict(entry):
         if j["status"] == 200 and j["looks_json"] and j["product_titles"] >= 3:
             return "json"
     pages = entry["pages"]
+    search_pages = [p for p in pages if "post_type=product" in p["url"]]
+    if any(p["status"] == 200 and p["price_hits"] >= 2 for p in search_pages):
+        return "html (woo-search)"
     if all(p["blocked"] or (p["status"] == 0) for p in pages):
         return "blocked"
     if any(p["price_hits"] >= 3 and p["status"] == 200 for p in pages):
@@ -120,6 +140,9 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as pool:
         for res in pool.map(lambda kv: classify(kv[0], kv[1]), STORES.items()):
             entries.append(res)
+    for extra in ("raru",):
+        # keep the probe focused; raru already has its December verdict
+        pass
 
     lines = ["# Store probe report", "",
              "| Store | Verdict | Details |", "|---|---|---|"]
@@ -132,6 +155,8 @@ def main():
                  for p in e["pages"]]
         for j in e.get("json") or []:
             parts.append(f"JSON {j['url'].split('/')[-1].split('?')[0]}: {j['status']} json={j['looks_json']} titles={j['product_titles']}")
+        for c in e.get("categories") or []:
+            parts.append(f"CAT {c}")
         details = "; ".join(parts)
         lines.append(f"| {e['store']} | **{v}** | {details} |")
 
