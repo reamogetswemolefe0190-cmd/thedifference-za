@@ -23,6 +23,11 @@ jobs:
         run: python3 scripts/decode_evetech_flight.py || true
       - name: Evetech endpoint hunter
         run: python3 scripts/find_evetech_endpoint.py || true
+      - name: Evetech network capture (Playwright)
+        run: |
+          pip install -q playwright
+          npx playwright install chromium --with-deps >/dev/null 2>&1 || python -m playwright install chromium
+          python3 scripts/capture_evetech_network.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -34,3 +39,4 @@ jobs:
             evetech-nextdata.json
             evetech-flight-products.json
             evetech-endpoints.json
+            evetech-network.json
