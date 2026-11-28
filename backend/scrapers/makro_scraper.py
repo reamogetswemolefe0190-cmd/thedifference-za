@@ -49,6 +49,7 @@ class MakroScraper(BaseScraper):
                                 delivery_fee = 180 if is_bulky else 95
                                 return StandardOffer(
                                     product_id=prod_id,
+                                    ingest_source="playwright",
                                     store_id="makro",
                                     item_price=price_val,
                                     stock_status="Available in Makro Stores & Online",
@@ -92,6 +93,7 @@ class MakroScraper(BaseScraper):
 
                 return StandardOffer(
                     product_id=prod_id,
+                    ingest_source="playwright",
                     store_id="makro",
                     item_price=price_val,
                     stock_status=data.get("stock", "Available in Makro Stores"),

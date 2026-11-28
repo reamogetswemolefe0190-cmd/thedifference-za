@@ -55,6 +55,7 @@ class IncredibleScraper(BaseScraper):
                                 delivery_fee = 0 if price_val >= 450 else 70
                                 return StandardOffer(
                                     product_id=prod_id,
+                                    ingest_source="playwright",
                                     store_id="incredible",
                                     item_price=price_val,
                                     stock_status="In Stock (Nationwide)",
@@ -95,6 +96,7 @@ class IncredibleScraper(BaseScraper):
 
                 return StandardOffer(
                     product_id=prod_id,
+                    ingest_source="playwright",
                     store_id="incredible",
                     item_price=price_val,
                     stock_status=data.get("stock", "In Stock (Nationwide)"),

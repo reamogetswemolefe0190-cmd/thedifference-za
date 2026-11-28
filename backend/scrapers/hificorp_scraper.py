@@ -55,6 +55,7 @@ class HiFiCorpScraper(BaseScraper):
                                 delivery_fee = 0 if price_val >= 500 else 75
                                 return StandardOffer(
                                     product_id=prod_id,
+                                    ingest_source="playwright",
                                     store_id="hificorp",
                                     item_price=price_val,
                                     stock_status="In Stock (Ready to dispatch)",
@@ -95,6 +96,7 @@ class HiFiCorpScraper(BaseScraper):
 
                 return StandardOffer(
                     product_id=prod_id,
+                    ingest_source="playwright",
                     store_id="hificorp",
                     item_price=price_val,
                     stock_status=data.get("stock", "In Stock (Ready to dispatch)"),

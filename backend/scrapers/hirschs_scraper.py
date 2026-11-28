@@ -48,6 +48,7 @@ class HirschsScraper(BaseScraper):
                                 delivery_fee = 250 if "tv" in prod_id.lower() else (150 if is_bulky else 95)
                                 return StandardOffer(
                                     product_id=prod_id,
+                                    ingest_source="playwright",
                                     store_id="hirschs",
                                     item_price=price_val,
                                     stock_status="In Stock at Hirsch's Warehouse",
@@ -90,6 +91,7 @@ class HirschsScraper(BaseScraper):
 
                 return StandardOffer(
                     product_id=prod_id,
+                    ingest_source="playwright",
                     store_id="hirschs",
                     item_price=price_val,
                     stock_status=data.get("stock", "In Stock at Hirsch's Warehouse"),
