@@ -17,6 +17,8 @@ jobs:
         run: python3 scripts/discover_evetech.py || true
       - name: Evetech category harvest (registry source data)
         run: python3 scripts/harvest_evetech.py || true
+      - name: Evetech Next.js payload inspection
+        run: python3 scripts/inspect_evetech_nextdata.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -25,3 +27,4 @@ jobs:
             store-probe-report.md
             evetech-discovery.json
             evetech-harvest.json
+            evetech-nextdata.json
