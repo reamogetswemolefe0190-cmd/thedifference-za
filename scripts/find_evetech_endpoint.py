@@ -104,6 +104,12 @@ def main():
             print("TRY", base + path, "->", body[:220])
     api_tries.append({"url": "path-enum", "paths": sorted(api_paths)})
 
+    # 0d. Meilisearch multi-search confirmation (the listing lane)
+    ms = post_json("https://srh.evetech.co.za/multi-search",
+                   {"queries": [{"indexUid": "products", "q": "PlayStation 5", "limit": 6}]})
+    print("MEILI SEARCH RESULT:", ms[:1500])
+    api_tries.append({"url": "POST srh/multi-search", "result": ms[:1500]})
+
     # 1. LIVE test of the batch price endpoint with real object IDs
     import urllib.request as u
     def post_json(url, payload):
@@ -123,10 +129,8 @@ def main():
     print("PRICE POST RESULT:", price_test[:800])
     api_tries.append({"url": "POST /api/web/products/prices", "result": price_test[:800]})
     for alt in [
-        {"objectIds": [27118, 27394, 27470]},
-        {"objectIds": ["27118"]},
-        {"ids": ["27118", "27394"]},
-        {"objectID": ["27118"]},
+        {"objectIds": ["L38481", "L38567", "L38857"]},
+        {"objectIds": ["L38481"]},
     ]:
         r = post_json("https://www.evetech.co.za/api/web/products/prices", alt)
         print("ALT PAYLOAD", json.dumps(alt)[:60], "->", r[:300])
