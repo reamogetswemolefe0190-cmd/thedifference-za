@@ -79,6 +79,9 @@ def main():
                             headers={"Content-Type": "application/json", **UA})
             with u.urlopen(req, timeout=25) as r:
                 return r.read(500_000).decode("utf-8", "replace")
+        except u.HTTPError as e:
+            body = e.read(2000).decode("utf-8", "replace")
+            return f"HTTP {e.code} | body: {body[:500]}"
         except Exception as e:
             return f"ERROR {e}"
 
@@ -86,6 +89,15 @@ def main():
                            {"objectIds": ["27118", "27394", "27470"]})
     print("PRICE POST RESULT:", price_test[:800])
     api_tries.append({"url": "POST /api/web/products/prices", "result": price_test[:800]})
+    for alt in [
+        {"objectIds": [27118, 27394, 27470]},
+        {"objectIds": ["27118"]},
+        {"ids": ["27118", "27394"]},
+        {"objectID": ["27118"]},
+    ]:
+        r = post_json("https://www.evetech.co.za/api/web/products/prices", alt)
+        print("ALT PAYLOAD", json.dumps(alt)[:60], "->", r[:300])
+        api_tries.append({"url": "POST alt", "payload": json.dumps(alt)[:60], "result": r[:300]})
 
     # 2. enumerate every /api/ route literal in the key chunks
     api_routes = set()
