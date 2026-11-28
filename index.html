@@ -9369,7 +9369,7 @@
 
         // Real freshness from the champion offer's last_verified_at — no hardcoded claims
 
-        const slideFreshness = evaluateFreshness(bestStore, null, Date.now());
+        const slideFreshness = OfferPolicy.evaluateFreshness(bestStore, null, Date.now());
 
         const freshnessLabel = slideFreshness.freshness === 'verified'
 
