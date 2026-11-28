@@ -101,7 +101,7 @@ def classify(store, spec):
         products = r["body"].count('"title"') if r["body"] else 0
         json_results.append({"url": url, "status": r["status"], "looks_json": looks_json, "product_titles": products})
     if store == "computer_mania":
-        home = next((r["body"] for r in results if r["body"]), "")
+        home = fetch(spec["pages"][0])["body"]
         cats = sorted(set(re.findall(r'href="(https://www\.computermania\.co\.za/product-category/[a-z0-9\-]+/)"', home)))[:8]
         for cat in cats[:2]:
             r = fetch(cat)
