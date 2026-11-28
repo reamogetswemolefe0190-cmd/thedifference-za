@@ -42,9 +42,37 @@ def main():
         if hits:
             findings.append({"chunk": chunk.rsplit('/', 1)[-1], "endpoints": sorted(hits)[:10]})
 
-    print(json.dumps(findings, indent=1))
+    # Focus: context around the real API references in the two key chunks
+    contexts = {}
+    for chunk in unique:
+        if not any(k in chunk for k in ("02eefgznu1prp", "07yf9a--gesym")):
+            continue
+        js = fetch(chunk)
+        if not js:
+            continue
+        name = chunk.rsplit('/', 1)[-1]
+        ctxs = []
+        for needle in ("api2.evetech", "/api/web/"):
+            for m in list(re.finditer(re.escape(needle), js))[:4]:
+                ctxs.append(js[max(0, m.start()-250):m.start()+250].replace("\n", " "))
+        contexts[name] = ctxs
+    print(json.dumps(contexts, indent=1)[:4000])
+
+    # Direct API probes
+    api_tries = []
+    for url in ["https://api2.evetech.co.za/",
+                "https://api2.evetech.co.za/api/web/products/prices",
+                "https://api2.evetech.co.za/api/web/products/prices?limit=5",
+                "https://api2.evetech.co.za/api/web/products",
+                "https://www.evetech.co.za/api/web/products/prices?limit=5",
+                "https://api2.evetech.co.za/api/web/products/search?q=ps5",
+                "https://api2.evetech.co.za/api/web/search?q=ps5"]:
+        body = fetch(url, 200_000)
+        api_tries.append({"url": url, "bytes": len(body), "head": body[:200].replace(chr(10), " ")})
+        print("TRY", url, len(body), body[:150].replace(chr(10), " "))
+
     with open("evetech-endpoints.json", "w", encoding="utf-8") as f:
-        json.dump({"chunks": len(unique), "findings": findings}, f, indent=2)
+        json.dump({"chunks": len(unique), "findings": findings, "contexts": contexts, "api_tries": api_tries}, f, indent=2)
 
 
 if __name__ == "__main__":
