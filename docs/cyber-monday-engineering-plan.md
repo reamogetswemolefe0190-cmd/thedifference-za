@@ -1,146 +1,192 @@
-# Cyber Monday Engineering Plan — 30 November 2026
+# Cyber Monday Engineering Plan — go-live Sunday night
 
-Status: active plan. Owner: founder + agent. Branch/PR discipline as usual.
+Status: active plan. **Go-live: Sunday 29 November, 21:00 SAST.** Cyber Monday
+(30 November) opens on an already-live, already-verified site.
 
-Cyber Monday is Monday 30 November. Black Friday shipped the site live, verified
-in Search Console, indexed pipeline flowing, poster pack v2 (32 posters, live
-prices) deployed. This plan covers the three days of runway.
+Black Friday shipped the site live: Search Console verified, sitemap pipeline
+fixed and flowing, poster pack v2 deployed. This plan compresses the remaining
+runway into Saturday (build) + Sunday (verify) + Sunday night (launch).
 
 ## Goals
 
-1. Ship a bigger, demand-matched catalog for Cyber Monday (stores + products).
-2. Re-theme the site from Black Friday to Cyber Monday before Monday morning.
-3. Have all marketing assets ready *before* the day (posters v3, content pack).
-4. Land the reliability foundations (provenance, design doc) without
-   destabilising a live, selling site.
+1. Bigger, demand-matched catalog live Sunday night (stores + products).
+2. Site re-themed to Cyber Monday before Monday morning.
+3. All marketing assets ready before Sunday night.
+4. Foundations merged without destabilising a live, selling site.
 
-## Non-goals (deliberately deferred to December)
+## Non-goals (deferred to December)
 
-- Samsung.com/za adapter (needs a price-render feasibility probe first).
-- Price-history Phase 1 build (design in PR #28; build after Cyber Monday).
-- AI match verifier (Phase 4 of PR #28).
-- Click-tracking / affiliate restructure (separate revenue workstream).
+Samsung.com/za adapter (needs price-render probe), price-history Phase 1 build
+(design in PR #28), AI match verifier, affiliate/click-tracking restructure.
 
 ## Ground rules
 
-- No schema or catalog change goes live without a verified price-sync pass.
-- New stores launch with a subset of high-confidence matches, not everything.
-- Every PR passes the existing CI gates (frontend integrity, backend units,
-  browser smoke) plus the new provenance tests (PR #27).
+- No catalog/store change goes live without a green price-sync pass.
+- New stores launch with high-confidence match subsets.
+- After Sunday 15:00: merge freeze — hotfixes only.
+- Every PR passes CI (frontend integrity, backend units, browser smoke,
+  provenance tests from PR #27).
 
 ---
 
-## Track A — Catalog expansion
+# Timeline
 
-### A1. New stores (in priority order)
+## Day 1 — Saturday 28: BUILD
 
-| Store | Adapter lane | Why | Products at launch |
-|---|---|---|---|
-| Evetech | direct JSON/API probe, else Playwright | Gaming = 30%+ of SA Black Friday tech searches; runs Cyber Monday specials | gaming laptops, monitors, routers, peripherals |
-| Loot.co.za | Playwright | broad electronics + budget accessories | budget tier, accessories, small appliances |
-| iStore | Playwright | Apple RRP anchor — makes every Apple "was" price bulletproof | Apple SKUs only (~25 products) |
+| Time | Work |
+|---|---|
+| Morning | Merge PRs #27, #28, #29, #19. Probes: Evetech, Loot, iStore (5 known products each). |
+| Afternoon | Evetech adapter (probe lane first, Playwright fallback). Registry + schema + logo. Seed networking + gaming accessories. |
+| Evening | Cyber Monday re-theme (banner + modal). Deploy. Verify prod. |
 
-Per store: scraper adapter (stamps `ingest_source`), `schemas.py` domain
-whitelist entry, registry entry, logo SVG, delivery-fee model. Reconciliation,
-D1 writes and anomaly detection are untouched (O(adapter), enabled by PR #27).
+## Day 2 — Sunday 29: VERIFY + FREEZE + LAUNCH
 
-Gates:
-- Probe pass: fetch 5 known products per store and confirm prices render.
-- Sync pass: one full sync cycle with the new store green before frontend
-  exposure.
-- Budget check: Playwright stores are slow-lane — limit to listed products
-  (iStore = Apple SKUs only) to protect CI minutes.
+| Time | Work |
+|---|---|
+| 09:00-13:00 | Loot + iStore adapters. Budget-tier seed. Category chips for new categories. |
+| 13:00-15:00 | Full price-sync pass, all stores. Quarantine review. Sitemap regen + deploy. Poster pack v3 from live API. |
+| 15:00 | **Freeze.** Content pack + WhatsApp assets finalised. |
+| 17:00 | Manual `workflow_dispatch` sync run; verify freshness < 2h on top 20 deals. |
+| 19:00 | Launch rehearsal: runbook dry-run (health checks, rollback commands). |
+| 21:00 | **GO-LIVE.** Final sync + spot-check, Version One v0.3, first push. |
+| 21:30-23:00 | Monitoring window (see runbook). |
 
-### A2. New products (~100, both tiers)
+## Day 3 — Monday 30: SELL
 
-Aimed at last year's demand, mapped to current catalog gaps:
-
-- Networking (biggest gap: 0 routers): Wi-Fi 6 routers, mesh kits, 5G
-  routers — 8-10 products (Evetech strong here).
-- Gaming accessories: controllers, headsets, gaming chairs — 10-12.
-- Creator gear: USB mics, ring lights, webcams — 6-8.
-- Budget tier: chargers, cables, earphones, power banks — 30-40 (Loot).
-- Fill-out: ANC earbuds + Bluetooth speakers (Cyber Monday audio demand).
-
-Products enter via the existing seed pipeline (verified offers only, real
-product URLs, real images via the existing fetch pipeline). No invented data.
+07:00-09:00 main push (fresh numbers, biggest gaps). Evening budget-tier push.
+Monitor sync digest; hotfix only if broken.
 
 ---
 
-## Track B — Site
+# Technical implementation annex
 
-- **B1. Cyber Monday re-theme**: promo burner and banner switch from
-  "Black Friday · 28 Nov" to "Cyber Monday · 30 November" — merge Saturday
-  evening so the weekend leads with the next event. Keep "Black November"
-  framing for the ticker (true all month).
-- **B2. Sitemap regen** after catalog expansion (script exists; regen from the
-  live API, ship via the fixed deploy bundle).
-- **B3. No structural changes** to catalog rendering, pricing math or detail
-  view between now and Monday. Freeze after B1 except bug fixes.
+## A. New store adapters (order: Evetech → Loot → iStore)
 
-## Track C — Marketing assets (ready before the day this time)
+Per store, all changes additive:
 
-- **C1. Poster pack v3**: regenerate from live API prices Sunday morning;
-  Cyber Monday band text; new-store deals included if stores land.
-- **C2. Content pack**: Saturday night = "Cyber Monday tomorrow" posts
-  (gaming gear + routers angle); Monday 07:00-09:00 = main push with the
-  biggest live gaps; evening = budget-tier push.
-- **C3. Version One v0.3** ships Monday morning ( Cyber Monday live, new
-  stores, bigger catalog) — one follower email, once.
-- **C4. WhatsApp plan**: 3 posters to Status tonight; 5 friend-forwards;
-  one group post. Repeated Monday morning with fresh numbers.
+1. **Adapter**: `backend/scrapers/<store>_scraper.py`. Emits `StandardOffer`
+   with `ingest_source` stamped ("api" for JSON lanes, "playwright" for
+   browser lanes). Probe first — if the site exposes a JSON search endpoint
+   (most do), use the `fast_fetchers.py` pattern; Playwright only as fallback.
+2. **Schema**: add domain to `STORE_PERMITTED_DOMAINS` in
+   `backend/scrapers/schemas.py`:
+   - `evetech`: `evetech.co.za`
+   - `loot`: `loot.co.za`
+   - `istore`: `istore.co.za`
+3. **Registry**: `backend/scrapers/registry.json` entry with match strategy
+   (direct URL list / search terms) per product.
+4. **Logo**: offline SVG data-URI, same pattern as the 6 existing stores
+   (Suite 3 tests enforce retailer brand preservation).
+5. **Delivery model**: per-store `delivery_fee`/`collection_note` logic inside
+   the adapter only (offers carry the data; reconciler stays source-blind).
+6. **D1**: no schema change — offers upsert on existing `(product_id,
+   store_id)` key. New `store_id` values only.
 
-## Track D — Foundations (merge order)
+**Gates per store:** probe pass (5 products render price) → adapter unit
+tests → one full sync green → frontend exposure.
 
-1. PR #27 (provenance) — merge first; enables adapters + CI tests.
-2. PR #28 (design doc) — merge second; no code, it is the December roadmap.
-3. PR #19 (promo footnote) — trivial, merge whenever.
-4. This plan — merge to make it the working reference.
+**SKU budget:** Evetech ≤ 60 SKUs, Loot ≤ 80, iStore ≤ 25 (Apple only).
+Protects Playwright CI minutes; repo-public check first (unlimited Actions
+minutes on public repos).
 
----
+## B. Product expansion (~100, both tiers)
 
-## Timeline
+Categories seeded (D1 + embedded fallback): Networking (8-10), Gaming
+Accessories (10-12), Creator Gear (6-8), Budget Accessories (30-40), Audio
+fill-out. Seeding pipeline (existing, reuse don't rebuild):
 
-### Day 1 — Saturday 28 Nov: build
+1. Draft seed SQL via `backend/generate_*` scripts → `wrangler d1 execute
+   pricepulse-db --remote --file` (seed-production-d1 workflow pattern,
+   `workflow_dispatch`).
+2. Images: existing `fetch_all_actual_images.py` pipeline; hero-image fix SQL
+   if mismatches.
+3. Frontend fallback catalog: `shared/catalog.js` regeneration so the site
+   renders pre-API (LCP-safe), matching current pattern.
+4. Offers only go public if the 17:00 sync produced verified offers; products
+   with zero offers stay unlisted (existing behaviour).
 
-- Merge PR #27, PR #28, this plan.
-- Probes: Evetech, Loot, iStore (5 known products each, confirm price render).
-- Build + test Evetech adapter; registry/schema/logo; sync gate.
-- Seed networking + gaming accessory products (Evetech-sourced where matched).
-- Merge B1 Cyber Monday re-theme (evening deploy).
+## C. Site re-theme (Saturday evening deploy)
 
-### Day 2 — Sunday 29 Nov: verify + assets
+- `index.html`: promo burner band + modal copy: "Black Friday · 28 Nov" →
+  "Cyber Monday · 30 November". Countdown target updates. "Black November"
+  ticker stays (true all month).
+- Category chips: add new categories only if products exist with verified
+  offers; chips already render from catalog data.
+- No changes to pricing math, detail view, sorting, or checkout links.
 
-- Build Loot adapter + budget tier seed; sync gate.
-- Build iStore adapter (Apple SKUs); sync gate.
-- Full price-sync pass across all stores; quarantine review.
-- Sitemap regen + deploy.
-- Poster pack v3 from live API + content pack written.
-- PR #19 merged; final smoke test; freeze (B3).
+## D. SEO + deploy
 
-### Day 3 — Monday 30 Nov: launch
+- Sitemap: regenerate from live API after seed (`sitemap-za.xml`), ship via
+  the fixed deploy bundle (workflow includes `sitemap*.xml` + `robots.txt`).
+- Deploy: existing `deploy-frontend.yml` (index.html / images / shared /
+  sitemaps / robots / google*.html). No workflow changes expected.
+- Backend: `deploy-backend.yml` only if scrapers touch `backend/src/**` —
+  adapters live in `backend/scrapers/`, which the price-sync workflow
+  executes; the Worker itself should not need a deploy.
 
-- 06:00: price sync; spot-check top 20 deals by savings.
-- 07:00-09:00: WhatsApp push (C4), content pack out, Version One v0.3 (C3).
-- Monitor sync digest + site through the day; hotfix only if broken.
+## E. Sync operations
 
-## Risks
+- Lanes: fast-lane (API) every 6h as now; slow-lane (Playwright) limited to
+  the SKU budgets above; same run, same `sync_runs` bookkeeping.
+- Sunday 17:00 and 21:00: manual `workflow_dispatch` runs of `price-sync.yml`
+  (`target_env=remote`).
+- Quarantine review after each run: any quarantined offer from a new store →
+  unlist that (product, store) match before go-live rather than argue with it.
 
-| Risk | Likelihood | Mitigation |
-|---|---|---|
-| New-store adapter can't fetch (blocked, JS-walled) | medium | Launch store set is modular — go live with 7 or 8 stores, not 9; adapter merges behind a flag |
-| Playwright CI minutes pressure | medium | Confirm repo public (unlimited Actions) or trim slow-lane to listed SKUs |
-| Bad matches from new stores | medium | Launch with high-confidence subset; quarantine + anomaly gates already exist; AI verifier deferred by design |
-| GSC indexing still shallow by Monday | high | Expected — direct URL Inspection requests continue; WhatsApp + Version One are the Monday traffic, SEO compounds after |
-| Sync run longer with new stores | medium | Stagger: fast-lane every 6h, slow-lane (Playwright) on reduced SKU lists |
-| Site instability from catalog changes | low | Freeze rule (B3); every catalog change goes through the existing test suite + browser smoke |
+## F. Launch runbook — Sunday 21:00
 
-## Definition of Done — Monday 06:00
+Pre-flight (20:30):
+```
+1. gh run watch — price-sync green, freshness badge < 2h
+2. curl -s https://thedifference-za.pages.dev/ | grep "CYBER MONDAY"
+3. curl -s https://thedifference-za.pages.dev/sitemap-za.xml | head -3
+4. API check: /api/products count ≥ 400, no empty stores
+5. Browser smoke: node scripts/browser-smoke.mjs
+6. Version One v0.3 drafted, ready to ship
+```
 
-- [ ] Site banner/popup: Cyber Monday, 30 November
-- [ ] Catalog: 8-9 stores, ~400+ verified products, prices synced < 6h old
-- [ ] Sitemap live, includes new products
-- [ ] Poster pack v3 + content pack ready
-- [ ] Version One v0.3 queued
+Go-live (21:00): ship v0.3 on Version One; WhatsApp push #1 (hero poster,
+live numbers); poster links pinned.
+
+Monitoring (21:30-23:00, then Monday morning):
+- Every 30 min: homepage load, top-3 deal prices vs 21:00 sync, API health.
+- Monday 07:00: fresh sync check before the main push.
+
+**Rollback ladder** (use at any sign of trouble):
+1. Wrong price/offer visible → unlist that (product, store) via D1 + cache
+   invalidate (`/api/cache/invalidate`) — minutes, no deploy.
+2. Bad catalog seed → revert seed commit, rerun seed SQL for affected ids,
+   rerun sync.
+3. Bad frontend deploy → revert merge commit; Cloudflare Pages auto-deploys
+   previous bundle; `?deploycheck=` marker verifies prod within ~2 min.
+4. New store misbehaving → remove its registry entry / set SKU budget 0;
+   site runs on the other stores.
+
+## G. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Store blocked / JS-walled at probe | Skip store; go live with 7-8. Launch never waits on a store. |
+| CI minutes exhausted | Public repo check first; SKU budgets; Playwright fallback-only. |
+| Bad new-store matches | High-confidence subsets; quarantine review at 13:00; unlist over argue. |
+| GSC indexing shallow by Monday | Expected; WhatsApp + Version One carry Monday traffic; SEO compounds. |
+| Sync run overruns with new stores | SKU budgets; staggered lanes; 17:00 dry run measures the real duration. |
+| Launch-night regression | 15:00 freeze; runbook rollback ladder; monitoring window. |
+
+## Definition of Done — Sunday 21:00
+
+- [ ] Site: Cyber Monday theme live, all categories rendering with verified offers
+- [ ] Catalog: 8-9 stores, ~400+ products, prices synced < 2h old
+- [ ] Sitemap live with new products; robots.txt correct
+- [ ] Poster pack v3 + content pack in the founder's hands
+- [ ] Version One v0.3 shipped
+- [ ] CI green incl. provenance tests + browser smoke
+- [ ] Rollback ladder rehearsed
 - [ ] WhatsApp assets on the founder's phone
-- [ ] Green CI: all tests, provenance tests, browser smoke
+
+## Open decisions needed from founder
+
+1. Merge order sign-off: #27 → #28 → #29 → #19 (Saturday morning).
+2. Confirm repo visibility (public = unlimited CI minutes).
+3. iStore in-scope? (adds Apple RRP anchor; ≤25 SKUs; if it slips, launch
+   without it — no dependency).
