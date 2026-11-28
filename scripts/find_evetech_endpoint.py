@@ -71,6 +71,37 @@ def main():
         api_tries.append({"url": url, "bytes": len(body), "head": body[:200].replace(chr(10), " ")})
         print("TRY", url, len(body), body[:150].replace(chr(10), " "))
 
+    # 1. LIVE test of the batch price endpoint with real object IDs
+    import urllib.request as u
+    def post_json(url, payload):
+        try:
+            req = u.Request(url, data=json.dumps(payload).encode(), method="POST",
+                            headers={"Content-Type": "application/json", **UA})
+            with u.urlopen(req, timeout=25) as r:
+                return r.read(500_000).decode("utf-8", "replace")
+        except Exception as e:
+            return f"ERROR {e}"
+
+    price_test = post_json("https://www.evetech.co.za/api/web/products/prices",
+                           {"objectIds": ["27118", "27394", "27470"]})
+    print("PRICE POST RESULT:", price_test[:800])
+    api_tries.append({"url": "POST /api/web/products/prices", "result": price_test[:800]})
+
+    # 2. enumerate every /api/ route literal in the key chunks
+    api_routes = set()
+    for chunk in unique:
+        js = fetch(chunk)
+        for m in re.finditer(r'["\'`](/api/web/[a-zA-Z0-9/\-]+)["\'`]', js):
+            api_routes.add(m.group(1))
+    print("API ROUTES:", sorted(api_routes))
+    api_tries.append({"url": "enum", "routes": sorted(api_routes)})
+
+    # 3. try a search/listing call if a route exists
+    for route in sorted(api_routes):
+        if "search" in route or "listing" in route or "product" in route:
+            body = post_json("https://www.evetech.co.za" + route, {"q": "ps5", "query": "ps5", "term": "ps5"})
+            print("TRY POST", route, body[:300])
+
     with open("evetech-endpoints.json", "w", encoding="utf-8") as f:
         json.dump({"chunks": len(unique), "findings": findings, "contexts": contexts, "api_tries": api_tries}, f, indent=2)
 
