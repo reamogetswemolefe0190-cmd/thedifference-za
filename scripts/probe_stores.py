@@ -124,6 +124,10 @@ def verdict(entry):
     search_pages = [p for p in pages if "post_type=product" in p["url"]]
     if any(p["status"] == 200 and p["price_hits"] >= 2 for p in search_pages):
         return "html (woo-search)"
+    # Content trumps markers: a page serving >= 5 real prices is scrapeable
+    # regardless of captcha scripts embedded in the HTML (Shopify false positive).
+    if any(p["status"] == 200 and p["price_hits"] >= 5 for p in pages):
+        return "html"
     if all(p["blocked"] or (p["status"] == 0) for p in pages):
         return "blocked"
     if any(p["price_hits"] >= 3 and p["status"] == 200 for p in pages):
