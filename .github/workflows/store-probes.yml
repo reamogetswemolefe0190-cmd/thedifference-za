@@ -1,6 +1,8 @@
 name: Store Feasibility Probes
 
 on:
+  push:
+    branches: [vibe/store-probes-1bfcfe]
   workflow_dispatch:
 
 jobs:
