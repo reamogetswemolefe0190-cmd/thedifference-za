@@ -38,10 +38,16 @@ def count_prices(body):
 
 
 def product_links(body):
-    links = re.findall(r'href="(https://www\.evetech\.co\.za/[^"]+)"', body)
+    raw = re.findall(r'href="((?:https://www\.evetech\.co\.za)?/[^"]+)"', body)
+    links = []
+    for l in raw:
+        if not l.startswith("http"):
+            l = "https://www.evetech.co.za" + l
+        links.append(l)
     seen, out = set(), []
     for l in links:
-        if l in seen or any(x in l for x in ("facebook", "twitter", "instagram", "whatsapp", "javascript")):
+        if l in seen or any(x in l for x in ("facebook", "twitter", "instagram", "whatsapp", "javascript",
+                                            ".css", ".js", ".png", ".jpg", ".ico", "#", "mailto")):
             continue
         seen.add(l)
         out.append(l)
@@ -95,13 +101,26 @@ def main():
                                 "links": len(links),
                                 "sample_links": links[:40]}
 
+    # Search-result page analysis (the match lane the adapter will use)
+    report["search_results"] = {}
+    for q in ["Logitech G502 HERO", "PlayStation 5", "Samsung Odyssey monitor"]:
+        url = "https://www.evetech.co.za/search?q=" + urllib.parse.quote(q)
+        r = fetch(url)
+        links = [l for l in product_links(r["body"]) if "search" not in l]
+        report["search_results"][q] = {
+            "status": r["status"], "prices": count_prices(r["body"]),
+            "links": links[:15],
+        }
+
     # Deep-probe up to 8 product-ish links for JSON-LD and parseable prices
     candidates = []
+    for q, info in report["search_results"].items():
+        candidates.extend(info["links"])
     for path, info in report["pages"].items():
         candidates.extend(info["sample_links"])
     deep = []
     for link in candidates[:8]:
-        if not re.search(r'(\.aspx|/product/)', link):
+        if re.search(r'(search|specials|\.css|\.js)', link):
             continue
         r = fetch(link)
         if not r["body"]:
