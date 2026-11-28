@@ -138,7 +138,7 @@ def main():
     ]:
         r = post_json("https://www.evetech.co.za/api/web/products/prices", alt)
         print("ALT PAYLOAD", json.dumps(alt)[:60], "->", r[:300])
-        api_tries.append({"url": "POST alt", "payload": json.dumps(alt)[:60], "result": r[:300]})
+        api_tries.append({"url": "POST alt", "payload": json.dumps(alt)[:60], "result": r[:1500]})
 
     # 2. enumerate every /api/ route literal in the key chunks
     api_routes = set()
