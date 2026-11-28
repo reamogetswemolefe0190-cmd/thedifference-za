@@ -45,26 +45,24 @@ def main():
         if not blob:
             continue
 
-        # Product objects in flight data appear as escaped JSON strings.
-        # Unescape the blob, then scan for objects containing price + name.
-        unesc = blob.encode().decode("unicode_escape", "replace").replace('\\"', '"')
+        # Show the raw structure around price fields before attempting extraction
+        unesc = blob.replace('\\"', '"')
+        windows = []
+        for m in list(re.finditer(r'"price"', unesc))[:8]:
+            windows.append(unesc[max(0, m.start()-350):m.start()+250])
+        out[label + "_windows"] = windows
+        print("---- price context window ----")
+        print(windows[0][:600] if windows else "NO price fields found")
 
         products = []
-        for m in re.finditer(r'\{[^{}]{60,1200}?"price"\s*:\s*"?([0-9][0-9\.,]{1,10})"?[^{}]{0,600}?\}', unesc):
-            frag = m.group(0)
-            name_m = re.search(r'"(?:name|title|productName|label)"\s*:\s*"([^"]{4,140})"', frag)
-            url_m = re.search(r'"(?:url|href|link|slug)"\s*:\s*"([^"]{4,180})"', frag)
-            if name_m:
-                price_digits = re.sub(r"[^0-9]", "", m.group(1))
-                try:
-                    price = int(price_digits)
-                except ValueError:
-                    continue
-                products.append({
-                    "name": name_m.group(1),
-                    "price": price,
-                    "url": (url_m.group(1) if url_m else "")[:180],
-                })
+        # shape discovered from windows; fall back to scanning for name+price adjacency
+        for m in re.finditer(r'"(?:name|title|productName)"\s*:\s*"([^"]{5,150})"[^{}]{0,400}?"price"\s*:\s*"?([0-9][0-9\.,]{1,10})"?', unesc):
+            price_digits = re.sub(r"[^0-9]", "", m.group(2))
+            try:
+                price = int(price_digits)
+            except ValueError:
+                continue
+            products.append({"name": m.group(1), "price": price})
             if len(products) >= 25:
                 break
         out[label] = products
