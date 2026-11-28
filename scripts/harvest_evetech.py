@@ -21,7 +21,11 @@ UA = {
 }
 BASE = "https://www.evetech.co.za"
 PRICE_RE = re.compile(r"R\s?([0-9][0-9\s,\.]{2,10})")
-PRODUCT_RE = re.compile(r'href="(/[^"]+/best-deal/\d+)"[^>]*>', re.I)
+PRODUCT_PATTERNS = [
+    re.compile(r'href="(/[^"]+/best-deal/\d+)"', re.I),
+    re.compile(r'href="(/[^"]+/\d{4,6})"', re.I),
+    re.compile(r'href="(/[^"]+_[ivx]+/\d+)"', re.I),
+]
 TITLE_RE = re.compile(r'(?:title="([^"]+)"|alt="([^"]+)")')
 MAX_CATEGORIES = 18
 MAX_PRODUCTS_PER_CAT = 40
@@ -71,10 +75,14 @@ def main():
     print(f"Discovered {len(cat_links)} category pages")
 
     all_products = {}
+    diagnostics = {}
     for i, cat in enumerate(cat_links[:MAX_CATEGORIES]):
         body = fetch(BASE + cat)
         if not body:
             continue
+        if i < 2:
+            hrefs = re.findall(r'href="([^"]{5,140})"', body)
+            diagnostics[cat] = hrefs[:60]
         products = extract_products(body)[:MAX_PRODUCTS_PER_CAT]
         cat_name = cat.strip("/").split("/")[0]
         for p in products:
@@ -87,7 +95,7 @@ def main():
 
     products = list(all_products.values())
     with open("evetech-harvest.json", "w", encoding="utf-8") as f:
-        json.dump({"categories": cat_links, "products": products}, f, indent=2)
+        json.dump({"categories": cat_links, "products": products, "diagnostics": diagnostics}, f, indent=2)
     print(f"TOTAL unique products: {len(products)}")
 
 
