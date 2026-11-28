@@ -35,16 +35,17 @@ JS_APP_MARKERS = ("enable JavaScript", "Enable JavaScript", "__NEXT_DATA__",
 
 STORES = {
     "evetech": {
-        "pages": ["https://www.evetech.co.za/", "https://www.evetech.co.za/catalog/pc-gaming-monitors.aspx"],
+        "pages": ["https://www.evetech.co.za/", "https://www.evetech.co.za/specials"],
         "json": None,
     },
     "loot": {
-        "pages": ["https://www.loot.co.za/", "https://www.loot.co.za/product/tv-visual-audio/tvs-4294860789"],
+        "pages": ["https://www.loot.co.za/", "https://www.loot.co.za/search?q=ps5"],
         "json": None,
     },
     "istore": {
         "pages": ["https://istore.co.za/", "https://istore.co.za/collections/airpods"],
-        "json": None,
+        "json": ["https://istore.co.za/collections/all/products.json?limit=5",
+                 "https://istore.co.za/products.json?limit=5"],
     },
     "samsung": {
         "pages": ["https://www.samsung.com/za/", "https://www.samsung.com/za/tvs/"],
@@ -55,8 +56,8 @@ STORES = {
         "json": None,
     },
     "computer_mania": {
-        "pages": ["https://www.computermania.co.za/", "https://www.computermania.co.za/product-category/television/"],
-        "json": None,
+        "pages": ["https://www.computermania.co.za/", "https://www.computermania.co.za/product-category/tvs/"],
+        "json": ["https://www.computermania.co.za/wp-json/wc/store/v1/products?per_page=5"],
     },
 }
 
@@ -89,10 +90,19 @@ def classify(store, spec):
             "blocked": blocked,
             "js_app": js_app,
         })
-    return {"store": store, "pages": results}
+    json_results = []
+    for url in spec.get("json") or []:
+        r = fetch(url)
+        looks_json = r["body"].lstrip().startswith("{") or r["body"].lstrip().startswith("[")
+        products = r["body"].count('"title"') if r["body"] else 0
+        json_results.append({"url": url, "status": r["status"], "looks_json": looks_json, "product_titles": products})
+    return {"store": store, "pages": results, "json": json_results}
 
 
 def verdict(entry):
+    for j in entry.get("json") or []:
+        if j["status"] == 200 and j["looks_json"] and j["product_titles"] >= 3:
+            return "json"
     pages = entry["pages"]
     if all(p["blocked"] or (p["status"] == 0) for p in pages):
         return "blocked"
@@ -117,10 +127,12 @@ def main():
     for e in sorted(entries, key=lambda x: x["store"]):
         v = verdict(e)
         verdicts[e["store"]] = v
-        details = "; ".join(
-            f"{p['url'].split('/')[2]}: {p['status']} {p['bytes']}B {p['price_hits']}p"
-            f"{' BLOCKED' if p['blocked'] else ''}{' jsapp' if p['js_app'] else ''}"
-            for p in e["pages"])
+        parts = [f"{p['url'].split('/')[2]}: {p['status']} {p['bytes']}B {p['price_hits']}p"
+                 f"{' BLOCKED' if p['blocked'] else ''}{' jsapp' if p['js_app'] else ''}"
+                 for p in e["pages"]]
+        for j in e.get("json") or []:
+            parts.append(f"JSON {j['url'].split('/')[-1].split('?')[0]}: {j['status']} json={j['looks_json']} titles={j['product_titles']}")
+        details = "; ".join(parts)
         lines.append(f"| {e['store']} | **{v}** | {details} |")
 
     report = "\n".join(lines)
