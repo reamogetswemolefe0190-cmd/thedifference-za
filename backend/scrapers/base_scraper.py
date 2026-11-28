@@ -1,9 +1,23 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Optional
+
+
+def utc_now_iso() -> str:
+    """ISO-8601 UTC timestamp stamped when an offer enters the pipeline."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
 
 @dataclass
 class StandardOffer:
+    """Canonical offer contract.
+
+    Source adapters (HTML, JSON, API, Playwright) stamp `ingest_source` and
+    `fetched_at` once at construction. Reconciliation (D1 writes, anomaly
+    detection, stock normalisation) must remain source-blind: it reads offer
+    fields, never provenance, when deciding what to store.
+    """
     product_id: str
     store_id: str
     item_price: int
@@ -15,6 +29,8 @@ class StandardOffer:
     stock_state: str = "unknown"
     stock_raw: Optional[str] = None
     stock_source: str = "scraper"
+    ingest_source: str = "scraper"
+    fetched_at: str = field(default_factory=utc_now_iso)
 
 def clean_price(price_str: str) -> Optional[int]:
     """

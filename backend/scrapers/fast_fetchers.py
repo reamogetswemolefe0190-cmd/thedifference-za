@@ -179,6 +179,7 @@ def fetch_takealot_json(product: dict, timeout: float = 3.0) -> Tuple[Optional[S
 
         offer = StandardOffer(
             product_id=prod_id,
+            ingest_source="api",
             store_id="takealot",
             item_price=price_val,
             stock_status=stock,
@@ -308,6 +309,7 @@ def fetch_jd_group_json(product: dict, store_id: str, timeout: float = 3.0) -> T
 
         offer = StandardOffer(
             product_id=prod_id,
+            ingest_source="api",
             store_id=store_id,
             item_price=price_val,
             stock_status=stock_status,

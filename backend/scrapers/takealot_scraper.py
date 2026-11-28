@@ -75,6 +75,7 @@ class TakealotScraper(BaseScraper):
 
                 return StandardOffer(
                     product_id=prod_id,
+                    ingest_source="playwright",
                     store_id="takealot",
                     item_price=price_val,
                     stock_status=data.get("stock", "In Stock (Ready to dispatch)"),
