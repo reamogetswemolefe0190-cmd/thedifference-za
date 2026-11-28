@@ -83,6 +83,25 @@ def main():
             frag = js[max(0,m.start()-100):m.start()+300]
             print("BASE_API_URL ctx:", frag.replace(chr(10)," ")[:350])
     print("API PATHS FOUND:", json.dumps(dict(sorted(api_paths.items())), indent=1)[:2500])
+
+    # 0b. Constant -> path map (POST_WEB_* / GET_WEB_* definitions)
+    const_map = {}
+    for chunk in unique:
+        js = fetch(chunk)
+        if not js:
+            continue
+        for m in re.finditer(r'((?:POST|GET)_[A-Z0-9_]+)\s*:\s*"(/[^"]{2,90})"', js):
+            const_map[m.group(1)] = m.group(2)
+    print("ENDPOINT CONSTANTS:", json.dumps(const_map, indent=1))
+    api_tries.append({"url": "const-map", "map": const_map})
+
+    # 0c. try the search/listing constants live
+    for name, path in const_map.items():
+        if not any(k in name for k in ("SEARCH", "LISTING", "PRODUCT", "CATALOG", "FIND")):
+            continue
+        for base in ("https://www.evetech.co.za", "https://api2.evetech.co.za"):
+            body = post_json(base + path, {"q": "ps5", "query": "ps5", "term": "ps5", "search": "ps5"})
+            print("TRY", base + path, "->", body[:220])
     api_tries.append({"url": "path-enum", "paths": sorted(api_paths)})
 
     # 1. LIVE test of the batch price endpoint with real object IDs
