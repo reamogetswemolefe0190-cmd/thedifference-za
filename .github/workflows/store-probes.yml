@@ -2,7 +2,7 @@ name: Store Feasibility Probes
 
 on:
   push:
-    branches: [vibe/store-probes-1bfcfe]
+    branches: [vibe/store-probes-1bfcfe, vibe/evetech-registry-1bfcfe]
   workflow_dispatch:
 
 jobs:
@@ -28,6 +28,8 @@ jobs:
           pip install -q playwright
           npx playwright install chromium --with-deps >/dev/null 2>&1 || python -m playwright install chromium
           python3 scripts/capture_evetech_network.py || true
+      - name: Evetech registry harvest
+        run: python3 scripts/harvest_evetech_registry.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -40,3 +42,4 @@ jobs:
             evetech-flight-products.json
             evetech-endpoints.json
             evetech-network.json
+            evetech-registry-candidates.json
