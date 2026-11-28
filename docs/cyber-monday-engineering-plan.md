@@ -188,5 +188,12 @@ Monitoring (21:30-23:00, then Monday morning):
 
 1. Merge order sign-off: #27 → #28 → #29 → #19 (Saturday morning).
 2. Confirm repo visibility (public = unlimited CI minutes).
-3. iStore in-scope? (adds Apple RRP anchor; ≤25 SKUs; if it slips, launch
-   without it — no dependency).
+3. All six stores in-scope per founder call (Evetech, Loot, iStore, Samsung.com/za,
+   Raru, Computer Mania). Modularity rule unchanged: a store that fails its probe
+   or sync gate simply does not launch — the site goes live Sunday 21:00 with
+   whichever stores are green. No store is a dependency.
+   Build order: Evetech → Loot → iStore → Samsung → Raru → Computer Mania
+   (gaming/budget coverage first, RRP anchors second, niches last).
+   Playwright SKU budgets tighten accordingly: each new store ≤ 40 SKUs at
+   launch; fast-lane (JSON/API) stores unlimited.
+
