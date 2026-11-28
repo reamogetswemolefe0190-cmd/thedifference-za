@@ -21,6 +21,8 @@ jobs:
         run: python3 scripts/inspect_evetech_nextdata.py || true
       - name: Evetech flight-payload decoder
         run: python3 scripts/decode_evetech_flight.py || true
+      - name: Evetech endpoint hunter
+        run: python3 scripts/find_evetech_endpoint.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -31,3 +33,4 @@ jobs:
             evetech-harvest.json
             evetech-nextdata.json
             evetech-flight-products.json
+            evetech-endpoints.json
