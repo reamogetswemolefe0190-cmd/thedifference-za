@@ -24,6 +24,15 @@
   <meta name="twitter:image" content="https://thedifference-za.pages.dev/images/og-cover.png">
   <meta name="theme-color" content="#0f172a">
   <meta name="google-site-verification" content="VgH-gAi_E1vzf1s5iGNfqSL9v1stIpjhjZhZ18d1fK4" />
+  <!-- GA4: replace G-PLACEHOLDER-123 with the Measurement ID from analytics.google.com (Admin > Data Streams) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PLACEHOLDER-123"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-PLACEHOLDER-123', { send_page_view: true });
+    // SPA route events (product detail views) fire via appRouterTrack() when the hash/route changes
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -8357,6 +8366,11 @@
 
 
       currentDetailProduct = prod;
+
+      // GA4: track product detail views (SPA navigation is invisible to a plain pageview)
+      if (Array.isArray(window.dataLayer)) {
+        window.dataLayer.push({ event: 'view_item', ecommerce: { items: [{ item_id: prod.id, item_name: prod.title, item_category: prod.category }] }, prod_price_lowest: prod.stores.length ? Math.min(...prod.stores.map(s => (s.itemPrice || 0) + (s.shippingFee || 0))) : 0 });
+      }
 
       injectProductSchema(prod);
 
