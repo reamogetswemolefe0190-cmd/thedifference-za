@@ -9367,6 +9367,18 @@
 
 
 
+        // Real freshness from the champion offer's last_verified_at — no hardcoded claims
+
+        const slideFreshness = evaluateFreshness(bestStore, null, Date.now());
+
+        const freshnessLabel = slideFreshness.freshness === 'verified'
+
+          ? 'Price ' + slideFreshness.freshnessLabel.replace(/^Verified /, 'verified ')
+
+          : slideFreshness.freshnessLabel;
+
+
+
         const slide = document.createElement('div');
 
         slide.className = 'special-slide';
@@ -9387,7 +9399,7 @@
 
               <span class="special-tag">${retailTag}</span>
 
-              <span class="savings-highlight">Price verified 14 mins ago • Save ${formatZAR(savings)} (-${discountPct}%)</span>
+              <span class="savings-highlight">${freshnessLabel} • Save ${formatZAR(savings)} (-${discountPct}%)</span>
 
             </div>
 
