@@ -71,6 +71,20 @@ def main():
         api_tries.append({"url": url, "bytes": len(body), "head": body[:200].replace(chr(10), " ")})
         print("TRY", url, len(body), body[:150].replace(chr(10), " "))
 
+    # 0. Hunt for listing/search endpoint paths used with BASE_API_URL
+    api_paths = {}
+    for chunk in unique:
+        js = fetch(chunk)
+        if not js:
+            continue
+        for m in re.finditer(r'["\'\'`](/(?:api|v[12]|web|search|catalog|listing|products|product)[a-zA-Z0-9/\-]{2,70})["\'\'`]', js):
+            api_paths.setdefault(m.group(1), []).append(chunk.rsplit('/',1)[-1])
+        for m in list(re.finditer(r'BASE_API_URL', js))[:2]:
+            frag = js[max(0,m.start()-100):m.start()+300]
+            print("BASE_API_URL ctx:", frag.replace(chr(10)," ")[:350])
+    print("API PATHS FOUND:", json.dumps(dict(sorted(api_paths.items())), indent=1)[:2500])
+    api_tries.append({"url": "path-enum", "paths": sorted(api_paths)})
+
     # 1. LIVE test of the batch price endpoint with real object IDs
     import urllib.request as u
     def post_json(url, payload):
