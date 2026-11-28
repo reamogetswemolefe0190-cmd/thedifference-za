@@ -48,7 +48,12 @@ def extract_products(body):
     for m in re.finditer(r'href="(/[^"]+/best-deal/\d+)"(.{0,1200})', body, re.S | re.I):
         url_part, window = m.group(1), m.group(2)
         title_m = TITLE_RE.search(window)
-        title = (title_m.group(1) or title_m.group(2) or "").strip()
+        title = ""
+        if title_m:
+            for g in (title_m.group(1), title_m.group(2)):
+                if g:
+                    title = g.strip()
+                    break
         price_m = PRICE_RE.search(window)
         price = parse_price(price_m.group(1)) if price_m else None
         # Prefer the title element nearest the link
