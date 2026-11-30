@@ -36,7 +36,8 @@ from scrapers.makro_scraper import MakroScraper
 from scrapers.incredible_scraper import IncredibleScraper
 from scrapers.hirschs_scraper import HirschsScraper
 from scrapers.hificorp_scraper import HiFiCorpScraper
-from scrapers.search_playwright_lanes import LootScraper, iStoreScraper, SamsungSearchScraper
+from scrapers.search_playwright_lanes import iStoreScraper, SamsungSearchScraper
+from scrapers.loot_scraper import fetch_loot_search
 
 STORE_NAMES = {
     "takealot": "Takealot",
@@ -569,6 +570,24 @@ async def sync_single_product(
     for store_key in target_stores:
         store_name = STORE_NAMES.get(store_key, store_key.upper())
 
+        # Loot: static search-driven HTML lane (verified live; no browser)
+        if fast_mode and store_key == "loot":
+            t0 = time.perf_counter()
+            try:
+                offer = fetch_loot_search(product)
+            except Exception:
+                offer = None
+            elapsed = (time.perf_counter() - t0) * 1000
+            if offer:
+                print(f"  [LOOT SEARCH] {elapsed:.0f}ms: R{offer.item_price:,} ({offer.stock_status})")
+                update_d1_store_offer(offer, previous_price=product.get('baseline_price'))
+                synced_offers.append(offer)
+                continue
+            else:
+                print(f"  [LOOT SEARCH] {elapsed:.0f}ms: No matching offer")
+                mark_offer_missing(prod_id, "loot")
+                continue
+
         # Evetech: registry-driven batch API lane
         if fast_mode and store_key == "evetech":
             entry = EVETECH_REGISTRY.get(prod_id)
@@ -724,7 +743,7 @@ async def main():
         target_stores = list(STORE_NAMES.keys())
     else:
         # High-Speed default: Direct JSON endpoints (Takealot, Incredible, HiFi Corp) + Evetech
-        target_stores = FAST_STORES + ["evetech"] if args.fast else list(STORE_NAMES.keys())
+        target_stores = FAST_STORES + ["evetech", "loot"] if args.fast else list(STORE_NAMES.keys())
 
     print(f"[INFO] Target stores: {', '.join(target_stores)}")
     print(f"[INFO] Direct JSON mode: {'ENABLED (sub-200ms target)' if args.fast else 'DISABLED'}")
@@ -736,7 +755,6 @@ async def main():
         "incredible": IncredibleScraper(headless=args.headless, fast=args.fast),
         "hirschs": HirschsScraper(headless=args.headless),
         "hificorp": HiFiCorpScraper(headless=args.headless, fast=args.fast),
-        "loot": LootScraper(headless=args.headless),
         "istore": iStoreScraper(headless=args.headless),
         "samsung": SamsungSearchScraper(headless=args.headless)
     }

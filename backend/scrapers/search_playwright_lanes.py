@@ -107,6 +107,34 @@ class SearchPlaywrightScraper:
                         return out.slice(0, 40);
                     }""", cfg["link_pattern"])
 
+                # fallback: no results via the URL? type into the site's own
+                # search box from the home page (works on any site)
+                if not any(title_matches(title, a["text"] or a["href"]) for a in anchors):
+                    try:
+                        home = cfg["search_url"].split("/search")[0]
+                        await page.goto(home, wait_until="domcontentloaded", timeout=40000)
+                        await page.wait_for_timeout(2000)
+                        box = page.locator(
+                            'input[type="search"], input[name="q"], input[name="terms"], '
+                            'input[placeholder*="earch" i]').first
+                        await box.click(timeout=8000)
+                        await box.fill(q)
+                        await box.press("Enter")
+                        await page.wait_for_timeout(cfg.get("wait_ms", 3500))
+                        anchors = await page.evaluate(
+                            """(pattern) => {
+                                const out = [];
+                                for (const a of document.querySelectorAll('a[href]')) {
+                                    const href = a.getAttribute('href') || '';
+                                    if (href.includes(pattern) && !href.includes('#')) {
+                                        out.push({href, text: (a.innerText || '').slice(0, 160)});
+                                    }
+                                }
+                                return out.slice(0, 40);
+                            }""", cfg["link_pattern"])
+                    except Exception:
+                        pass
+
                 target = None
                 for a in anchors:
                     cand = a["text"] or a["href"]

@@ -27,7 +27,7 @@ async def main():
     out = {"unit": {}, "lanes": {}, "debug": {}}
 
     # diagnostics first: do the search pages even load and list products?
-    for store in ("loot", "istore", "samsung"):
+    for store in ("istore", "samsung"):
         out["debug"][store] = await debug_search(store, "apple airpods 4")
         info = out["debug"][store]
         print(f"[debug:{store}] status={info.get('status')} anchors={len(info.get('anchors') or [])} err={info.get('error')}")
@@ -39,8 +39,23 @@ async def main():
         "Sony PlayStation 5", "Replacement Battery Compatible With Sony PlayStation 5")
     out["unit"]["query_strips_parens"] = search_query("Apple iPhone 16 128GB - Black (5G)")
 
+    # Loot lane is static HTML (no browser needed) - always testable
+    from backend.scrapers.loot_scraper import fetch_loot_search
+    out["lanes"]["loot"] = []
+    for sample in SAMPLES:
+        try:
+            offer = fetch_loot_search(sample)
+        except Exception as e:
+            offer = None
+            out["lanes"]["loot"].append({"sample": sample["id"], "error": str(e)[:120]})
+            continue
+        out["lanes"]["loot"].append(
+            {"sample": sample["id"], "price": offer.item_price, "stock": offer.stock_status,
+             "url": offer.product_url} if offer else {"sample": sample["id"], "offer": None})
+    hits = sum(1 for r in out["lanes"]["loot"] if r.get("price"))
+    print(f"[loot/static] {hits}/{len(SAMPLES)} samples produced offers")
+
     scrapers = {
-        "loot": LootScraper(headless=True),
         "istore": iStoreScraper(headless=True),
         "samsung": SamsungSearchScraper(headless=True),
     }
