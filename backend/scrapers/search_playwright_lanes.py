@@ -36,11 +36,11 @@ LANE_CONFIG = {
     # samsung.com/za/search is a JS shell; the shop is Shopify at
     # shop.samsung.com/za (cart anchor in diagnostics gave it away)
     "samsung": {
-        "search_url": "https://shop.samsung.com/za/search?q={q}",
-        "link_pattern": "/products/",
+        "search_url": "https://www.samsung.com/za/aisearch/?searchvalue={q}",
+        "link_pattern": "/za/",
         "parse": "samsung",
-        "exclude": ("/policies/", "/pages/", "/collections/"),
-        "wait_ms": 6000,
+        "exclude": ("/info/", "/support/", "/offer/", "/apps/", "/sg/"),
+        "wait_ms": 8000,
     },
 }
 
@@ -114,6 +114,15 @@ class SearchPlaywrightScraper:
                         home = cfg["search_url"].split("/search")[0]
                         await page.goto(home, wait_until="domcontentloaded", timeout=40000)
                         await page.wait_for_timeout(2000)
+                        # many sites open the search input via an icon/toggle first
+                        try:
+                            toggle = page.locator(
+                                '[aria-label*="earch" i], button[class*="search" i], '
+                                'a[class*="search" i], [data-test*="search" i]').first
+                            await toggle.click(timeout=3000)
+                            await page.wait_for_timeout(1000)
+                        except Exception:
+                            pass
                         box = page.locator(
                             'input[type="search"], input[name="q"], input[name="terms"], '
                             'input[placeholder*="earch" i]').first
