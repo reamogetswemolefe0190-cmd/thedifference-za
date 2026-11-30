@@ -1,0 +1,162 @@
+"""
+Playwright search-driven lanes for Loot, iStore and Samsung (js/403/401 walls).
+
+Pattern (same as the existing browser scrapers): search the retailer in a
+real Chromium, collect product links, match by title tokens, open the best
+match, parse the price from the rendered page, emit StandardOffer.
+
+Loot/iStore reuse the HTML-lane parsers from loot_scraper/istore_scraper;
+Samsung reuses the innerText price pattern from samsung_scraper.
+ingest_source="playwright" - admission-guarded, degrade/sunset rules apply.
+"""
+
+import re
+from typing import Optional
+
+from backend.scrapers.base_scraper import StandardOffer, clean_price
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "Chrome/131.0 Safari/537.36")
+
+LANE_CONFIG = {
+    "loot": {
+        "search_url": "https://www.loot.co.za/search?keyword={q}",
+        "link_pattern": "/product/",
+        "parse": "loot",
+        "exclude": ("compatible", "replacement"),
+    },
+    "istore": {
+        "search_url": "https://istore.co.za/search?q={q}",
+        "link_pattern": "/products/",
+        "parse": "istore",
+        "exclude": (),
+    },
+    "samsung": {
+        "search_url": "https://www.samsung.com/za/search/?query={q}",
+        "link_pattern": "/za/",
+        "parse": "samsung",
+        "exclude": ("support", "how-to", "offer/"),
+    },
+}
+
+
+def _tokens(text):
+    return {w.lower() for w in re.sub(r"[^A-Za-z0-9+ ]", " ", text).split() if len(w) > 2}
+
+
+def title_matches(title: str, candidate: str) -> bool:
+    """Same rule as the integrity sweep: >= half of the title's significant
+    tokens must appear in the candidate, and no accessory markers."""
+    low = candidate.lower()
+    if any(m in low for m in ("compatible with", "replacement for")):
+        return False
+    want = _tokens(title)
+    if not want:
+        return False
+    return len(want & _tokens(candidate)) >= max(2, len(want) // 2)
+
+
+def search_query(title: str) -> str:
+    """Drop spec parentheses - they poison retailer search relevance."""
+    return re.sub(r"\s*\([^)]*\)", " ", title).strip()
+
+
+class SearchPlaywrightScraper:
+    """Base: one product, one search, one offer. Subclasses set store_id."""
+
+    store_id = None
+
+    def __init__(self, headless: bool = True):
+        self.headless = headless
+
+    async def get_offer(self, product: dict) -> Optional[StandardOffer]:
+        from playwright.async_api import async_playwright
+        from backend.scrapers.loot_scraper import to_standard_offer as loot_offer
+        from backend.scrapers.istore_scraper import to_standard_offer as istore_offer
+
+        cfg = LANE_CONFIG[self.store_id]
+        prod_id = product.get("id")
+        title = product.get("title", "")
+        q = search_query(title)
+
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(headless=self.headless)
+            page = await browser.new_page(user_agent=UA)
+            try:
+                await page.goto(cfg["search_url"].format(q=q),
+                                wait_until="domcontentloaded", timeout=40000)
+                await page.wait_for_timeout(3500)
+
+                anchors = await page.evaluate(
+                    """(pattern) => {
+                        const out = [];
+                        for (const a of document.querySelectorAll('a[href]')) {
+                            const href = a.getAttribute('href') || '';
+                            if (href.includes(pattern) && !href.includes('#')) {
+                                out.push({href, text: (a.innerText || '').slice(0, 160)});
+                            }
+                        }
+                        return out.slice(0, 40);
+                    }""", cfg["link_pattern"])
+
+                target = None
+                for a in anchors:
+                    cand = a["text"] or a["href"]
+                    if any(x in a["href"].lower() for x in cfg["exclude"]):
+                        continue
+                    if title_matches(title, cand):
+                        href = a["href"]
+                        if href.startswith("/"):
+                            base = cfg["search_url"].split("/search")[0]
+                            href = base + href
+                        target = href
+                        break
+                if not target:
+                    return None
+
+                await page.goto(target, wait_until="domcontentloaded", timeout=40000)
+                await page.wait_for_timeout(3500)
+
+                if cfg["parse"] in ("loot", "istore"):
+                    html = await page.content()
+                    fn = loot_offer if cfg["parse"] == "loot" else istore_offer
+                    offer = fn(prod_id, html, target)
+                    return offer
+
+                # samsung: price from rendered innerText (samsung_scraper pattern)
+                price_text = await page.evaluate(
+                    "() => { const m = document.body.innerText.match(/R\\s?[0-9][0-9 ,.]{2,10}/); return m ? m[0] : ''; }")
+                stock_text = await page.evaluate("() => document.body.innerText.slice(0, 4000)")
+                price = clean_price(price_text)
+                if not price or not (100 <= price <= 900000):
+                    return None
+                out_of_stock = any(k in stock_text.lower()
+                                   for k in ("out of stock", "sold out", "unavailable"))
+                fee = 0 if price >= 500 else 60
+                return StandardOffer(
+                    ingest_source="playwright",
+                    product_id=prod_id,
+                    store_id="samsung",
+                    item_price=price,
+                    stock_status="Out of Stock" if out_of_stock else "In Stock (Samsung.com/za)",
+                    delivery_fee=fee,
+                    delivery_note="FREE Delivery (Samsung online store)" if fee == 0 else "Standard Delivery R60",
+                    collection_note="Free In-Store Collection (Samsung Experience Stores)",
+                    product_url=target,
+                )
+            except Exception:
+                return None
+            finally:
+                await browser.close()
+
+
+class LootScraper(SearchPlaywrightScraper):
+    store_id = "loot"
+
+
+class iStoreScraper(SearchPlaywrightScraper):
+    store_id = "istore"
+
+
+class SamsungSearchScraper(SearchPlaywrightScraper):
+    store_id = "samsung"

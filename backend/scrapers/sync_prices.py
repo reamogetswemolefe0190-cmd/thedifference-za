@@ -36,6 +36,7 @@ from scrapers.makro_scraper import MakroScraper
 from scrapers.incredible_scraper import IncredibleScraper
 from scrapers.hirschs_scraper import HirschsScraper
 from scrapers.hificorp_scraper import HiFiCorpScraper
+from scrapers.search_playwright_lanes import LootScraper, iStoreScraper, SamsungSearchScraper
 
 STORE_NAMES = {
     "takealot": "Takealot",
@@ -44,7 +45,10 @@ STORE_NAMES = {
     "incredible": "Incredible Connection",
     "hirschs": "Hirsch's",
     "hificorp": "HiFi Corp",
-    "evetech": "Evetech"
+    "evetech": "Evetech",
+    "loot": "Loot",
+    "istore": "iStore",
+    "samsung": "Samsung"
 }
 
 # Evetech registry: catalog product_id -> {evetech_objectid, evetech_url}.
@@ -731,7 +735,10 @@ async def main():
         "makro": MakroScraper(headless=args.headless),
         "incredible": IncredibleScraper(headless=args.headless, fast=args.fast),
         "hirschs": HirschsScraper(headless=args.headless),
-        "hificorp": HiFiCorpScraper(headless=args.headless, fast=args.fast)
+        "hificorp": HiFiCorpScraper(headless=args.headless, fast=args.fast),
+        "loot": LootScraper(headless=args.headless),
+        "istore": iStoreScraper(headless=args.headless),
+        "samsung": SamsungSearchScraper(headless=args.headless)
     }
 
     start_total = time.perf_counter()
