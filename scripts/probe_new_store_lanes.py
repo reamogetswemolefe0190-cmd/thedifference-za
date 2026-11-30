@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, ".")
 
 from backend.scrapers.search_playwright_lanes import (  # noqa: E402
-    LootScraper, iStoreScraper, SamsungSearchScraper, title_matches, search_query,
+    LootScraper, iStoreScraper, SamsungSearchScraper, title_matches, search_query, debug_search,
 )
 
 SAMPLES = [
@@ -24,7 +24,13 @@ SAMPLES = [
 
 
 async def main():
-    out = {"unit": {}, "lanes": {}}
+    out = {"unit": {}, "lanes": {}, "debug": {}}
+
+    # diagnostics first: do the search pages even load and list products?
+    for store in ("loot", "istore", "samsung"):
+        out["debug"][store] = await debug_search(store, "apple airpods 4")
+        info = out["debug"][store]
+        print(f"[debug:{store}] status={info.get('status')} anchors={len(info.get('anchors') or [])} err={info.get('error')}")
 
     # unit checks (no browser needed)
     out["unit"]["match_true"] = title_matches(

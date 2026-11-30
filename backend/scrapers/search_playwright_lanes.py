@@ -150,6 +150,39 @@ class SearchPlaywrightScraper:
                 await browser.close()
 
 
+async def debug_search(store_id: str, query: str, headless: bool = True):
+    """Diagnostics: load the search page and return anchor samples so CI
+    tells us WHY a lane fails (selectors, waits, bot walls)."""
+    from playwright.async_api import async_playwright
+    cfg = LANE_CONFIG[store_id]
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=headless)
+        page = await browser.new_page(user_agent=UA)
+        try:
+            resp = await page.goto(cfg["search_url"].format(q=query),
+                                   wait_until="domcontentloaded", timeout=40000)
+            await page.wait_for_timeout(3500)
+            anchors = await page.evaluate(
+                """(pattern) => {
+                    const out = [];
+                    for (const a of document.querySelectorAll('a[href]')) {
+                        const href = a.getAttribute('href') || '';
+                        if (href.includes(pattern) && !href.includes('#')) {
+                            out.push({href: href.slice(0, 160), text: (a.innerText || '').slice(0, 120)});
+                        }
+                    }
+                    return out.slice(0, 12);
+                }""", cfg["link_pattern"])
+            return {"status": resp.status if resp else None,
+                    "title": (await page.title())[:100] if anchors is not None else None,
+                    "anchors": anchors,
+                    "body_len": await page.evaluate("() => document.body.innerText.length")}
+        except Exception as e:
+            return {"error": str(e)[:200]}
+        finally:
+            await browser.close()
+
+
 class LootScraper(SearchPlaywrightScraper):
     store_id = "loot"
 
