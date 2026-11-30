@@ -2,7 +2,7 @@ name: Store Feasibility Probes
 
 on:
   push:
-    branches: [vibe/store-probes-1bfcfe, vibe/evetech-registry-1bfcfe, vibe/integrity-audit-1bfcfe]
+    branches: [vibe/store-probes-1bfcfe, vibe/evetech-registry-1bfcfe, vibe/integrity-audit-1bfcfe, vibe/store-sync-wiring-1bfcfe]
   workflow_dispatch:
 
 jobs:
@@ -32,6 +32,8 @@ jobs:
         run: python3 scripts/integrity_sweep.py || true
       - name: Evetech registry harvest
         run: python3 scripts/harvest_evetech_registry.py || true
+      - name: New store lanes live smoke (Loot/iStore/Samsung Playwright + Evetech API)
+        run: python3 scripts/probe_new_store_lanes.py || true
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
@@ -47,4 +49,8 @@ jobs:
             integrity-sweep-report.json
             sweep-quarantine.sql
             evetech-registry-candidates.json
+            new-store-lanes.json
+            debug-loot.png
+            debug-istore.png
+            debug-samsung.png
           if-no-files-found: warn
