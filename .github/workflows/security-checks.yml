@@ -25,8 +25,12 @@ jobs:
           node-version: 20
       - name: Backend unit tests (incl. AI hardening golden set)
         run: npm --prefix backend run test:unit
+      - name: Pipeline integrity rules (seed ban, provenance guard, sunset rule)
+        run: python3 -m unittest backend.tests.test_pipeline_integrity -v
       - name: Catalog seed integrity
         run: python3 scripts/verify_seed.py
+      - name: Seed ban (no fabricated offers or price history in seeds)
+        run: python3 scripts/seed_guard.py
 
   browser-smoke:
     runs-on: ubuntu-latest

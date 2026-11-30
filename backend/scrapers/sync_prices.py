@@ -28,6 +28,7 @@ from scrapers.stock_normalizer import normalize_stock_status
 from scrapers.fast_fetchers import fetch_takealot_json, fetch_jd_group_json
 from scrapers.schemas import validate_standard_offer
 from scrapers.anomaly_detector import ANOMALY_DETECTOR
+from scrapers import provenance_guard
 from scrapers.takealot_scraper import TakealotScraper
 from scrapers.amazon_scraper import AmazonScraper
 from scrapers.makro_scraper import MakroScraper
@@ -162,8 +163,19 @@ D1_STATS = {
     "attempted": 0,
     "success": 0,
     "failure": 0,
-    "quarantined": 0
+    "quarantined": 0,
+    "degraded": 0,
+    "sunset": 0
 }
+
+# INTEGRITY RULE 1 (provenance write-guard) lives in scrapers.provenance_guard:
+# admission control consults provenance at the write boundary only; this
+# reconciler stays source-blind by contract (see tests/test_provenance.py).
+
+# INTEGRITY RULE 2 (sunset): an offer that has not been re-verified by a real
+# fetch within this window is force-hidden (stale/unavailable). OfferPolicy
+# then removes it from every surface - no frontend deploy needed.
+SUNSET_DAYS = 7
 
 def execute_d1_query(sql: str, json_output: bool = False) -> Tuple[bool, Optional[Any], str]:
     """
@@ -348,6 +360,12 @@ def update_d1_store_offer(offer: StandardOffer, previous_price: float = None):
     Idempotent upsert to store_offers with Source-of-Truth verification
     and automatic quarantine for anomalous price fluctuations.
     """
+    # 0. INTEGRITY: provenance admission control - only real fetch lanes write.
+    admitted, admit_reason = provenance_guard.admit(offer)
+    if not admitted:
+        print(f"  [REJECTED] Offer for {offer.store_id}: {admit_reason}")
+        return False
+
     # 1. Validate canonical offer completeness
     is_valid, val_err = validate_standard_offer({
         "product_id": offer.product_id,
@@ -423,6 +441,48 @@ def update_d1_store_offer(offer: StandardOffer, previous_price: float = None):
     else:
         D1_STATS["failure"] += 1
     return ok
+
+def mark_offer_missing(product_id: str, store_id: str):
+    """
+    INTEGRITY RULE 2a: a store that was actively queried and returned NO offer
+    must have its previously recorded offer degraded - never left 'verified'.
+    This is what killed the fabricated-offer bug: unmatched offers used to
+    persist forever with a green freshness badge.
+    """
+    sql = (
+        f"UPDATE store_offers SET "
+        f"last_attempt_at = CURRENT_TIMESTAMP, "
+        f"freshness_state = 'unverified' "
+        f"WHERE product_id = '{product_id}' AND store_id = '{store_id}' "
+        f"AND freshness_state != 'unavailable';"
+    )
+    ok = run_d1_command(sql)
+    if ok:
+        D1_STATS["degraded"] += 1
+        print(f"  [DEGRADED] {store_id}: no live offer found - recorded offer marked unverified")
+    return ok
+
+
+def apply_sunset_rule():
+    """
+    INTEGRITY RULE 2b (sunset): any offer not re-verified by a real fetch
+    within SUNSET_DAYS days is force-hidden. Runs at the end of every sync.
+    """
+    sql = (
+        f"UPDATE store_offers SET stock_state = 'unavailable', freshness_state = 'stale' "
+        f"WHERE last_verified_at < datetime('now', '-{SUNSET_DAYS} days'); "
+        f"SELECT changes() AS sunset_count;"
+    )
+    ok, result, _ = execute_d1_query(sql)
+    if ok and result:
+        try:
+            count = int(result[0].get("sunset_count", 0))
+        except (TypeError, ValueError, IndexError, AttributeError):
+            count = 0
+        D1_STATS["sunset"] = count
+        print(f"[SUNSET] {count} offer(s) force-hidden: not verified within {SUNSET_DAYS} days.")
+    return ok
+
 
 def update_catalog_json_files(offers: List[StandardOffer]):
     """Persists updated offers to catalog_200_complete.json."""
@@ -507,6 +567,9 @@ async def sync_single_product(
                 continue
             else:
                 print(f"  [FAST API] {store_name} ({elapsed:.1f}ms): No matching active offer")
+                # INTEGRITY: the store was queried and does not list this product.
+                # Degrade any previously recorded offer - never leave it 'verified'.
+                mark_offer_missing(prod_id, store_key)
                 continue
 
         # Fallback to scraper instance if fast mode failed or not applicable
@@ -522,6 +585,9 @@ async def sync_single_product(
                 synced_offers.append(offer)
             else:
                 print(f"  {store_name}: No valid price extracted")
+                # INTEGRITY: degrade the stale record - but only when the store
+                # was queried successfully (an exception means we cannot judge).
+                mark_offer_missing(prod_id, store_key)
         except Exception as e:
             print(f"  {store_name} Exception: {e}")
 
@@ -642,6 +708,9 @@ async def main():
 
     total_time = time.perf_counter() - start_total
 
+    # INTEGRITY RULE 2b: force-hide anything not re-verified in SUNSET_DAYS.
+    apply_sunset_rule()
+
     if args.update_json and all_synced_offers:
         update_catalog_json_files(all_synced_offers)
 
@@ -656,6 +725,7 @@ async def main():
     print(f"[SUMMARY] Total products processed: {len(target_prods)}")
     print(f"[SUMMARY] Total retail offers synced: {len(all_synced_offers)}")
     print(f"[SUMMARY] D1 Operations: {D1_STATS['success']} succeeded, {D1_STATS['failure']} failed, {D1_STATS['quarantined']} quarantined.")
+    print(f"[SUMMARY] Integrity: {D1_STATS['degraded']} offer(s) degraded (store queried, no match), {D1_STATS['sunset']} sunset (not verified in {SUNSET_DAYS} days).")
     print("==================================================")
 
     if CURRENT_TARGET == "remote" and (D1_STATS["failure"] > 0 or (len(all_synced_offers) > 0 and D1_STATS["success"] == 0)):

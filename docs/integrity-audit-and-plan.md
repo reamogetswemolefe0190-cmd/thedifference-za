@@ -69,6 +69,42 @@ matches at any store).
 4. Wire the sampler into the post-sync flow with per-store recheck transports.
 5. Weekly sweep workflow on cron.
 
+## PHASE 2 IMPLEMENTATION STATUS (2026-11-30, this PR)
+
+All four structural rules are now built and enforced in CI:
+
+1. **SEED BAN - DONE.** `scripts/seed_guard.py` rejects any `INSERT INTO
+   store_offers` / `price_history` in `backend/*.sql` and `backend/*.py`
+   (including `INSERT OR REPLACE` variants). Runs in `security-checks.yml`
+   on every PR. Findings from the first run:
+   - `seed_budget.sql` (the live production seeder) contained 952 fabricated
+     offer/history lines with prices that were never fetched - stripped to
+     products-only.
+   - `seed.sql`, `seed_50.sql`, `seed_200.sql`, `add_hificorp.sql` and the
+     three `generate_*.py` fabricators moved to `backend/legacy-seeds-quarantined/`
+     (inert, documented, blocked from CI by the scan scope).
+2. **PROVENANCE WRITE-GUARD - DONE.** `backend/scrapers/provenance_guard.py`
+   is the single admission chokepoint: an offer enters D1 only if its
+   `ingest_source` is a real fetch lane (api/json/html/playwright). Seeds,
+   manual writes and tests are rejected at the write boundary. Reconciliation
+   remains source-blind (test_provenance still green).
+3. **NO-MATCH DEGRADE + SUNSET RULE - DONE.** `sync_prices.py` now:
+   - degrades a recorded offer to `unverified` whenever a store was actively
+     queried and returned nothing (`mark_offer_missing`);
+   - force-hides any offer not re-verified within 7 days at the end of every
+     sync (`apply_sunset_rule`) - OfferPolicy hides them everywhere.
+4. **WEEKLY SWEEP - DONE.** `.github/workflows/integrity-sweep.yml`: weekly
+   cron (Mon 03:00 UTC) + manual dispatch with an optional one-click
+   `apply_quarantine` flag that runs the generated `sweep-quarantine.sql`
+   against production D1.
+
+Tests: `backend/tests/test_pipeline_integrity.py` (8 tests) lock all of the
+above in; they run in `security-checks.yml` alongside the seed guard.
+
+Still open (Phase 2 remainder): existence checks for the Playwright-lane
+stores (Amazon, Makro, Hirsch's, Game) in the sweep, and wiring the
+verification sampler into the post-sync flow.
+
 ## What we tell users (if asked)
 The badge now means what it says; legacy listings that could not be
 re-verified against the store were removed. Trust is the product.
