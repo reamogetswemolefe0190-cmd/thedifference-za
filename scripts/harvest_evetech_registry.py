@@ -46,7 +46,8 @@ def sitemap_product_urls():
                     seen_sitemaps.add(c)
         else:
             for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", body):
-                if "/best-deal/" in loc or loc.rstrip("/").count("/") >= 3:
+                # product pages only: /slug/best-deal/{id} or /slug/{digits}
+                if re.search(r"/best-deal/\d+", loc) or re.search(r"/[a-z0-9\-]+/\d{4,6}/?$", loc.rstrip("/")):
                     urls.append(loc)
     return sorted(set(urls))
 
@@ -59,7 +60,8 @@ def extract_product(body, url):
     title_m = re.search(r"<title>([^<]+)</title>", body)
     title = (title_m.group(1).replace(" | Evetech", "").strip() if title_m else "")
     price_m = re.search(r"R\s?([0-9][0-9\s,]{2,9})", body)
-    return {"url": url, "product_ids": prod_ids[:3], "title": title[:140],
+    own_id = prod_ids[0] if prod_ids else None
+    return {"url": url, "product_id": own_id, "product_ids": prod_ids[:3], "title": title[:140],
             "page_price_hint": price_m.group(1) if price_m else None}
 
 
