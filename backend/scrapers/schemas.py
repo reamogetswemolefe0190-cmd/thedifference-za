@@ -16,6 +16,10 @@ STORE_PERMITTED_DOMAINS = {
     "incredible": ["incredible.co.za"],
     "hirschs": ["hirschs.co.za"],
     "hificorp": ["hificorp.co.za"],
+    "evetech": ["evetech.co.za"],
+    "loot": ["loot.co.za"],
+    "istore": ["istore.co.za"],
+    "samsung": ["samsung.com"],
 }
 
 _HOSTNAME_LABEL_REGEX = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
