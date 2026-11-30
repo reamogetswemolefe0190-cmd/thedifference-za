@@ -59,21 +59,67 @@ def catalog():
     return d["data"] if d else []
 
 
-def search_takealot(query):
+def simplify_query(title):
+    """Klevu returns 0 results for long parenthesized titles. Reduce to
+    brand + model tokens: drop spec parentheses and colour suffixes."""
+    t = re.sub(r"\s*\([^)]*\)", " ", title)          # (256GB / 12GB RAM)
+    t = re.sub(r"\s+-\s+[^-]+$", " ", t)               # " - Silver Shadow"
+    t = re.sub(r"[^A-Za-z0-9+ ]", " ", t)               # punctuation
+    tokens = [w for w in t.split() if w][:6]  # keep single chars too: "Z" Fold, PS "5"
+    return " ".join(tokens)
+
+
+def _tokens(text):
+    return {w.lower() for w in re.sub(r"[^A-Za-z0-9+ ]", " ", text).split() if len(w) > 2}
+
+
+# Accessory/compat listings mention the device name but are NOT the device
+# ("Replacement Battery Compatible With Samsung Galaxy Z Fold 6").
+ACCESSORY_MARKERS = {
+    "compatible", "replacement", "battery", "case", "cover", "charger",
+    "cable", "adapter", "protector", "screen", "frame", "glass", "lens",
+    "bezel", "strap", "holder", "mount", "sticker", "skin", "sleeve",
+    "pouch", "kit", "flex", "mainboard", "motherboard", "cartridge",
+    "remote", "stand", "bracket", "film",
+}
+
+
+def record_matches(title, record_name):
+    """Existence is not 'any result' - a returned record must share at least
+    half of the title's significant tokens (brand + model), and must not be
+    an accessory/compat listing masquerading as the device."""
+    low = record_name.lower()
+    if any(m in low for m in ("compatible with", "replacement for")):
+        return False
+    want = _tokens(title)
+    if not want:
+        return False
+    got = _tokens(record_name)
+    if len(got & ACCESSORY_MARKERS) >= 2:
+        return False  # two-plus accessory markers = almost certainly not the device
+    return len(want & got) >= max(2, len(want) // 2)
+
+
+def search_takealot(query, title):
     # Exact endpoint used by the production fetcher (fetch_takealot_json)
     url = ("https://api.takealot.com/rest/v-1-19-0/searches/products"
-           "?qsearch=" + urllib.parse.quote_plus(query) + "&rows=5")
+           "?qsearch=" + urllib.parse.quote_plus(query) + "&rows=10")
     try:
         req = urllib.request.Request(url, headers={**UA, "Accept": "application/json",
                                                     "Referer": "https://www.takealot.com/"})
         with urllib.request.urlopen(req, timeout=25) as r:
             d = json.loads(r.read().decode("utf-8", "replace"))
-        return len(d.get("sections", {}).get("products", {}).get("results", [])) > 0
+        results = d.get("sections", {}).get("products", {}).get("results", [])
+        for r_ in results:
+            cand = r_.get("product_views", {}).get("core", {}).get("title", "")
+            if record_matches(title, cand):
+                return True
+        return False
     except Exception:
         return None  # request failed: do not judge (could be bot-wall), re-check later
 
 
-def search_klevu(store_cfg, query):
+def search_klevu(store_cfg, query, title):
     # Exact payload shape used by fetch_jd_group_json (JD Group / Klevu v2)
     payload = {
         "context": {"apiKeys": [store_cfg["api_key"]]},
@@ -84,7 +130,7 @@ def search_klevu(store_cfg, query):
                 "settings": {
                     "query": {"term": query},
                     "typeOfRecords": ["KLEVU_PRODUCT"],
-                    "limit": 5,
+                    "limit": 10,
                 },
             }
         ],
@@ -94,17 +140,21 @@ def search_klevu(store_cfg, query):
         if not d:
             return None
         qr = d.get("queryResults", [])
-        return len(qr[0].get("records", [])) > 0 if qr else False
+        records = qr[0].get("records", []) if qr else []
+        for rec in records:
+            if record_matches(title, rec.get("name", "")):
+                return True
+        return False
     except Exception:
         return None  # request failed: do not judge
 
 
 def store_has_product(store_cfg, title):
-    q = title[:80]
+    q = simplify_query(title)
     if store_cfg["kind"] == "takealot":
-        return search_takealot(q) > 0
+        return search_takealot(q, title)
     if store_cfg["kind"] == "klevu":
-        return search_klevu(store_cfg, q) > 0
+        return search_klevu(store_cfg, q, title)
     return None  # unknown lane: skip, do not judge
 
 
