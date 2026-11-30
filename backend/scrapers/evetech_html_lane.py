@@ -19,7 +19,10 @@ import time
 import urllib.request
 from typing import Optional
 
-from backend.scrapers.base_scraper import StandardOffer, clean_price
+try:
+    from backend.scrapers.base_scraper import StandardOffer, clean_price
+except ImportError:  # running inside backend/ (sync CLI context)
+    from .base_scraper import StandardOffer, clean_price
 
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
       "Accept-Language": "en-ZA,en;q=0.9"}

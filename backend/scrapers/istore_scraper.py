@@ -8,7 +8,10 @@ import time
 import urllib.request
 from typing import Dict, List, Optional
 
-from backend.scrapers.base_scraper import StandardOffer, clean_price
+try:
+    from backend.scrapers.base_scraper import StandardOffer, clean_price
+except ImportError:  # running inside backend/ (sync CLI context)
+    from .base_scraper import StandardOffer, clean_price
 
 OG_PRICE_RE = re.compile(r'property="og:price:amount"\s+content="([0-9\.]+)"')
 PRICE_RE = re.compile(r'R\s?([0-9][0-9\s,\.]{2,10})')

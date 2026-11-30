@@ -5,7 +5,10 @@ the registry render prices client-side. ingest_source="playwright".
 """
 from typing import Dict, List, Optional
 
-from backend.scrapers.base_scraper import StandardOffer, clean_price
+try:
+    from backend.scrapers.base_scraper import StandardOffer, clean_price
+except ImportError:  # running inside backend/ (sync CLI context)
+    from .base_scraper import StandardOffer, clean_price
 
 
 async def get_offer(product: dict, headless: bool = True) -> Optional[StandardOffer]:
