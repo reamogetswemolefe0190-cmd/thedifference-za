@@ -47,8 +47,11 @@ def sitemap_product_urls():
         else:
             for loc in re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", body):
                 # product pages only: /slug/best-deal/{id} or /slug/{digits}
-                if re.search(r"/best-deal/\d+", loc) or re.search(r"/[a-z0-9\-]+/\d{4,6}/?$", loc.rstrip("/")):
-                    urls.append(loc)
+                clean = loc.rstrip("/")
+                if "/best-deal/" in clean or re.search(r"/[a-z0-9][a-z0-9\-]{2,}/\d{4,6}$", clean):
+                    # exclude listing pages: /x/{id} and /l/{id} are category/list pages
+                    if not re.search(r"/[xl]/\d+$", clean):
+                        urls.append(loc)
     return sorted(set(urls))
 
 
