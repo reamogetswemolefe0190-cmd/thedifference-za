@@ -17,7 +17,7 @@ import urllib.request
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
       "Accept-Language": "en-ZA,en;q=0.9"}
 BASE = "https://www.evetech.co.za"
-MAX_PAGES = 80
+MAX_PAGES = 1200
 
 
 def fetch(url, limit=1_200_000):

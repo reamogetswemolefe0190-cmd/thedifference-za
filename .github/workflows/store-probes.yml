@@ -2,7 +2,7 @@ name: Store Feasibility Probes
 
 on:
   push:
-    branches: [vibe/store-probes-1bfcfe, vibe/evetech-registry-1bfcfe, vibe/integrity-audit-1bfcfe]
+    branches: [vibe/store-probes-1bfcfe, vibe/evetech-registry-1bfcfe, vibe/integrity-audit-1bfcfe, vibe/store-sync-wiring-1bfcfe]
   workflow_dispatch:
 
 jobs:

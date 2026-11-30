@@ -29,6 +29,7 @@ from scrapers.fast_fetchers import fetch_takealot_json, fetch_jd_group_json
 from scrapers.schemas import validate_standard_offer
 from scrapers.anomaly_detector import ANOMALY_DETECTOR
 from scrapers import provenance_guard
+from scrapers.evetech_scraper import post_prices as evetech_post_prices, to_standard_offer as evetech_offer
 from scrapers.takealot_scraper import TakealotScraper
 from scrapers.amazon_scraper import AmazonScraper
 from scrapers.makro_scraper import MakroScraper
@@ -42,8 +43,20 @@ STORE_NAMES = {
     "makro": "Makro SA",
     "incredible": "Incredible Connection",
     "hirschs": "Hirsch's",
-    "hificorp": "HiFi Corp"
+    "hificorp": "HiFi Corp",
+    "evetech": "Evetech"
 }
+
+# Evetech registry: catalog product_id -> {evetech_objectid, evetech_url}.
+# Built offline from the CI harvest artifacts (see scripts/harvest_evetech_registry.py).
+EVETECH_REGISTRY_PATH = SCRAPERS_DIR / "evetech_registry_matches.json"
+EVETECH_REGISTRY = {}
+if EVETECH_REGISTRY_PATH.exists():
+    try:
+        with open(EVETECH_REGISTRY_PATH, "r", encoding="utf-8") as _f:
+            EVETECH_REGISTRY = json.load(_f)
+    except Exception as _e:
+        print(f"[WARN] Could not load Evetech registry: {_e}")
 
 CANONICAL_CATEGORIES = [
     "Load-Shedding & Power",
@@ -552,6 +565,33 @@ async def sync_single_product(
     for store_key in target_stores:
         store_name = STORE_NAMES.get(store_key, store_key.upper())
 
+        # Evetech: registry-driven batch API lane
+        if fast_mode and store_key == "evetech":
+            entry = EVETECH_REGISTRY.get(prod_id)
+            if not entry:
+                print(f"  [EVETECH] No registry mapping for {prod_id} - skipping (cannot judge)")
+                continue
+            t0 = time.perf_counter()
+            try:
+                rows = evetech_post_prices([entry["evetech_objectid"]])
+            except Exception:
+                rows = []
+            elapsed = (time.perf_counter() - t0) * 1000
+            row = next((r for r in rows if ("L%s" % r.get("ProductId")) == entry["evetech_objectid"]), None)
+            if row:
+                offer = evetech_offer(prod_id, row, entry.get("evetech_url", "https://www.evetech.co.za/"))
+            else:
+                offer = None
+            if offer:
+                print(f"  [EVETECH API] {elapsed:.0f}ms: R{offer.item_price:,} ({offer.stock_status})")
+                update_d1_store_offer(offer, previous_price=product.get('baseline_price'))
+                synced_offers.append(offer)
+                continue
+            else:
+                print(f"  [EVETECH API] Queried {entry['evetech_objectid']} - no live offer returned")
+                mark_offer_missing(prod_id, "evetech")
+                continue
+
         # Fast direct JSON execution path
         if fast_mode and store_key in FAST_STORES:
             t0 = time.perf_counter()
@@ -679,8 +719,8 @@ async def main():
     elif args.all_stores:
         target_stores = list(STORE_NAMES.keys())
     else:
-        # High-Speed default: Direct JSON endpoints (Takealot, Incredible, HiFi Corp)
-        target_stores = FAST_STORES if args.fast else list(STORE_NAMES.keys())
+        # High-Speed default: Direct JSON endpoints (Takealot, Incredible, HiFi Corp) + Evetech
+        target_stores = FAST_STORES + ["evetech"] if args.fast else list(STORE_NAMES.keys())
 
     print(f"[INFO] Target stores: {', '.join(target_stores)}")
     print(f"[INFO] Direct JSON mode: {'ENABLED (sub-200ms target)' if args.fast else 'DISABLED'}")
