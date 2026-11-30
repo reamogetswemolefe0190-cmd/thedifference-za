@@ -30,10 +30,12 @@ FAST_STORES = {
     },
     "Incredible Connection": {
         "kind": "klevu", "names": ["Incredible Connection", "Incredible"],
+        "api_key": "klevu-15362129168228501",  # verified working in fast_fetchers.py
         "endpoint": "https://eucs9v2.ksearchnet.com/cs/v2/search",
     },
     "HiFi Corp": {
         "kind": "klevu", "names": ["HiFi Corp", "HiFiCorp"],
+        "api_key": "klevu-15362133231108501",  # verified working in fast_fetchers.py
         "endpoint": "https://eucs9v2.ksearchnet.com/cs/v2/search",
     },
 }
@@ -58,23 +60,43 @@ def catalog():
 
 
 def search_takealot(query):
-    d = fetch_json("https://api.takealot.com/rest/v-1-9-0/search/products"
-                   "?rows=5&start=0&sort=-1&filter=available:true"
-                   "&details=2&q=" + urllib.parse.quote(query))
+    # Exact endpoint used by the production fetcher (fetch_takealot_json)
+    url = ("https://api.takealot.com/rest/v-1-19-0/searches/products"
+           "?qsearch=" + urllib.parse.quote_plus(query) + "&rows=5")
     try:
-        return len(d.get("sections", {}).get("container", {}).get("natural", {}).get("tiles", []))
+        req = urllib.request.Request(url, headers={**UA, "Accept": "application/json",
+                                                    "Referer": "https://www.takealot.com/"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        return len(d.get("sections", {}).get("products", {}).get("results", [])) > 0
     except Exception:
-        return 0
+        return None  # request failed: do not judge (could be bot-wall), re-check later
 
 
-def search_klevu(endpoint, query):
-    d = fetch_json(endpoint, payload={
-        "context": {"apiKeys": ["klevu-16032003615869127"], "source": "sw"},
-        "records": [{"id": "prod", "query": query}]})
+def search_klevu(store_cfg, query):
+    # Exact payload shape used by fetch_jd_group_json (JD Group / Klevu v2)
+    payload = {
+        "context": {"apiKeys": [store_cfg["api_key"]]},
+        "recordQueries": [
+            {
+                "id": "search_query",
+                "typeOfRequest": "SEARCH",
+                "settings": {
+                    "query": {"term": query},
+                    "typeOfRecords": ["KLEVU_PRODUCT"],
+                    "limit": 5,
+                },
+            }
+        ],
+    }
     try:
-        return len(d.get("result", {}).get("prod", []))
+        d = fetch_json(store_cfg["endpoint"], payload=payload)
+        if not d:
+            return None
+        qr = d.get("queryResults", [])
+        return len(qr[0].get("records", [])) > 0 if qr else False
     except Exception:
-        return 0
+        return None  # request failed: do not judge
 
 
 def store_has_product(store_cfg, title):
@@ -82,7 +104,7 @@ def store_has_product(store_cfg, title):
     if store_cfg["kind"] == "takealot":
         return search_takealot(q) > 0
     if store_cfg["kind"] == "klevu":
-        return search_klevu(store_cfg["endpoint"], q) > 0
+        return search_klevu(store_cfg, q) > 0
     return None  # unknown lane: skip, do not judge
 
 

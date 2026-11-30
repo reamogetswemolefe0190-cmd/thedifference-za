@@ -2,7 +2,7 @@ name: Store Feasibility Probes
 
 on:
   push:
-    branches: [vibe/store-probes-1bfcfe]
+    branches: [vibe/store-probes-1bfcfe, vibe/integrity-audit-1bfcfe]
   workflow_dispatch:
 
 jobs:
@@ -42,3 +42,6 @@ jobs:
             evetech-flight-products.json
             evetech-endpoints.json
             evetech-network.json
+            integrity-sweep-report.json
+            sweep-quarantine.sql
+          if-no-files-found: warn
