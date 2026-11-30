@@ -24,18 +24,23 @@ LANE_CONFIG = {
         "link_pattern": "/product/",
         "parse": "loot",
         "exclude": ("compatible", "replacement"),
+        "wait_ms": 9000,
     },
     "istore": {
         "search_url": "https://istore.co.za/search?q={q}",
         "link_pattern": "/products/",
         "parse": "istore",
         "exclude": (),
+        "wait_ms": 6000,
     },
+    # samsung.com/za/search is a JS shell; the shop is Shopify at
+    # shop.samsung.com/za (cart anchor in diagnostics gave it away)
     "samsung": {
-        "search_url": "https://www.samsung.com/za/search/?query={q}",
-        "link_pattern": "/za/",
+        "search_url": "https://shop.samsung.com/za/search?q={q}",
+        "link_pattern": "/products/",
         "parse": "samsung",
-        "exclude": ("support", "how-to", "offer/"),
+        "exclude": ("/policies/", "/pages/", "/collections/"),
+        "wait_ms": 6000,
     },
 }
 
@@ -85,7 +90,10 @@ class SearchPlaywrightScraper:
             try:
                 await page.goto(cfg["search_url"].format(q=q),
                                 wait_until="domcontentloaded", timeout=40000)
-                await page.wait_for_timeout(3500)
+                await page.wait_for_timeout(cfg.get("wait_ms", 3500))
+                # trigger lazy/XHR-loaded result grids
+                await page.mouse.wheel(0, 1500)
+                await page.wait_for_timeout(2500)
 
                 anchors = await page.evaluate(
                     """(pattern) => {
@@ -161,7 +169,9 @@ async def debug_search(store_id: str, query: str, headless: bool = True):
         try:
             resp = await page.goto(cfg["search_url"].format(q=query),
                                    wait_until="domcontentloaded", timeout=40000)
-            await page.wait_for_timeout(3500)
+            await page.wait_for_timeout(cfg.get("wait_ms", 3500))
+            await page.mouse.wheel(0, 1500)
+            await page.wait_for_timeout(2500)
             anchors = await page.evaluate(
                 """(pattern) => {
                     const out = [];
@@ -173,9 +183,13 @@ async def debug_search(store_id: str, query: str, headless: bool = True):
                     }
                     return out.slice(0, 12);
                 }""", cfg["link_pattern"])
+            screenshot = f"debug-{store_id}.png"
+            await page.screenshot(path=screenshot, full_page=False)
             return {"status": resp.status if resp else None,
-                    "title": (await page.title())[:100] if anchors is not None else None,
+                    "final_url": page.url[:200],
+                    "title": (await page.title())[:100],
                     "anchors": anchors,
+                    "screenshot": screenshot,
                     "body_len": await page.evaluate("() => document.body.innerText.length")}
         except Exception as e:
             return {"error": str(e)[:200]}

@@ -50,4 +50,7 @@ jobs:
             sweep-quarantine.sql
             evetech-registry-candidates.json
             new-store-lanes.json
+            debug-loot.png
+            debug-istore.png
+            debug-samsung.png
           if-no-files-found: warn

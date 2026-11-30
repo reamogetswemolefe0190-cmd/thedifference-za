@@ -1,0 +1,30 @@
+name: Lane Diagnostics
+
+on:
+  push:
+    branches: [vibe/store-sync-wiring-1bfcfe]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: New store lanes smoke + screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright
+        run: |
+          pip install -q playwright
+          npx playwright install chromium --with-deps >/dev/null 2>&1 || python -m playwright install chromium
+      - name: Run lanes smoke
+        run: python3 scripts/probe_new_store_lanes.py || true
+      - name: Upload diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: lane-diagnostics
+          path: |
+            new-store-lanes.json
+            debug-*.png
+          if-no-files-found: warn
