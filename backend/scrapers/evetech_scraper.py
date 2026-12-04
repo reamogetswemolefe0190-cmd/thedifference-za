@@ -18,7 +18,10 @@ import time
 import urllib.request
 from typing import Optional, Dict, List
 
-from backend.scrapers.base_scraper import StandardOffer
+try:
+    from backend.scrapers.base_scraper import StandardOffer
+except ImportError:  # running inside backend/ (sync CLI context)
+    from .base_scraper import StandardOffer
 
 PRICES_URL = "https://www.evetech.co.za/api/web/products/prices"
 BATCH_SIZE = 100
